@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #faf6f0;
+    color: #231e1a;
+  }
+}
+
+.font-display {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
+}
+
+/* Cozy warm desk-mat surface with subtle dot grid & sunlit glow */
+.desk-mat-bg {
+  background-color: #faf6f0;
+  background-image:
+    radial-gradient(ellipse 72% 58% at 18% 12%, rgba(255, 224, 178, 0.34), transparent 68%),
+    radial-gradient(ellipse 65% 55% at 88% 85%, rgba(206, 232, 224, 0.28), transparent 70%),
+    radial-gradient(rgba(128, 108, 86, 0.14) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 26px 26px;
+}
+
+/* Frosted warm glass panels */
+.glass-pill {
+  background: rgba(255, 253, 249, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(56, 42, 28, 0.085);
+  box-shadow:
+    0 10px 28px rgba(48, 34, 18, 0.07),
+    0 2px 6px rgba(48, 34, 18, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Die-cut vinyl sticker ambient shadows */
+.sticker-hero-shadow {
+  filter: drop-shadow(0 8px 16px rgba(48, 34, 18, 0.11)) drop-shadow(0 2px 4px rgba(48, 34, 18, 0.06));
+}
+
+.sticker-mini-shadow {
+  filter: drop-shadow(0 3px 6px rgba(48, 34, 18, 0.1)) drop-shadow(0 1px 2px rgba(48, 34, 18, 0.05));
+}
+
+/* Smooth GPU-accelerated thumbnail & overlay animations */
+@keyframes pet-trot-mini {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -2.5px, 0); }
+}
+
+@keyframes pet-hop-mini {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
+}
+
+@keyframes pet-breathe-mini {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.03, 0.97); }
+}
+
+@keyframes pet-wiggle-mini {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@keyframes pet-dizzy-mini {
+  0%, 100% { transform: rotate(-3.5deg) translate3d(-1.5px, 0.5px, 0); }
+  50% { transform: rotate(3.5deg) translate3d(1.5px, -0.5px, 0); }
+}
+
+@keyframes pet-scroll-mini {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -5px, 0); }
+}
+
+@keyframes pet-scroll-roll-mini {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes pet-tap-ripple {
+  0% { opacity: 0.85; transform: scale(0.45); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+
+@keyframes pet-sound-wave {
+  0%, 100% { opacity: 0.25; transform: scale(0.9); }
+  50% { opacity: 0.95; transform: scale(1.12); }
+}
+
+@keyframes pet-sparkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.6) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.12) rotate(45deg); }
+}
+
+@keyframes pet-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pet-zzz-float {
+  0% { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.75); }
+  25% { opacity: 0.95; }
+  80% { opacity: 0.7; }
+  100% { opacity: 0; transform: translate3d(6px, -15px, 0) scale(1.08); }
+}
+
+@keyframes pet-bubble-pop {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.5); }
+  55% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.06); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes pet-star-pulse {
+  0%, 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  50% { opacity: 0.78; transform: translate3d(0, -3.5px, 0) scale(0.84); }
+}
+
+@keyframes pet-switch-pop {
+  0% { transform: scale(0.84); }
+  58% { transform: scale(1.09); }
+  100% { transform: scale(1); }
+}
+
+@keyframes heart-float {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.5); }
+  25% { opacity: 1; transform: translate3d(0, -10px, 0) scale(1.08); }
+  100% { opacity: 0; transform: translate3d(0, -34px, 0) scale(0.82); }
+}
+
+@keyframes treat-drop {
+  0% { opacity: 0; transform: translate3d(-50%, -24px, 0) scale(0.6); }
+  65% { opacity: 1; transform: translate3d(-50%, 3px, 0) scale(1.06); }
+  100% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+
+@keyframes modal-in {
+  from { opacity: 0; transform: scale(0.95) translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+}
+
+@keyframes sheet-play {
+  from { background-position-x: 0; }
+  to { background-position-x: var(--sheet-end-x); }
+}
+
+.anim-trot-mini { animation: pet-trot-mini 0.55s ease-in-out infinite; }
+.anim-hop-mini { animation: pet-hop-mini 0.65s ease-in-out infinite; }
+.anim-breathe-mini { animation: pet-breathe-mini 2.5s ease-in-out infinite; transform-origin: center bottom; }
+.anim-wiggle-mini { animation: pet-wiggle-mini 0.3s ease-in-out infinite; transform-origin: center 75%; }
+.anim-dizzy-mini { animation: pet-dizzy-mini 0.25s ease-in-out infinite; }
+.anim-scroll-mini { animation: pet-scroll-mini 0.45s ease-in-out infinite; }
+.anim-scroll-roll-mini { animation: pet-scroll-roll-mini 0.68s linear infinite; transform-origin: 50% 57.6%; }
+.anim-tap-ripple { animation: pet-tap-ripple 0.36s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.anim-sound-wave { animation: pet-sound-wave 0.48s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.anim-sparkle-1 { animation: pet-sparkle 0.56s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.anim-sparkle-2 { animation: pet-sparkle 0.56s ease-in-out 0.22s infinite; transform-box: fill-box; transform-origin: center; }
+
+/* Hide OS pointer only inside the open desktop desk mat where custom cursor is active */
+@media (pointer: fine) {
+  .pawsy-mat-cursor {
+    cursor: none;
+  }
+}
+.anim-spin { animation: pet-spin 1.1s linear infinite; }
+.anim-zzz-1 { animation: pet-zzz-float 2.2s ease-out infinite; }
+.anim-zzz-2 { animation: pet-zzz-float 2.2s ease-out 0.75s infinite; }
+.anim-zzz-3 { animation: pet-zzz-float 2.2s ease-out 1.45s infinite; }
+.anim-bubble { animation: pet-bubble-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both; transform-origin: center bottom; }
+.anim-star-1 { animation: pet-star-pulse 0.76s ease-in-out infinite; }
+.anim-star-2 { animation: pet-star-pulse 0.76s ease-in-out 0.25s infinite; }
+.anim-star-3 { animation: pet-star-pulse 0.76s ease-in-out 0.5s infinite; }
+.anim-switch-pop { animation: pet-switch-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.anim-heart { animation: heart-float 0.9s ease-out forwards; }
+.anim-treat-drop { animation: treat-drop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.anim-modal-in { animation: modal-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Discrete cute scrollbars */
+.dock-scroll::-webkit-scrollbar {
+  height: 4px;
+  width: 4px;
+}
+.dock-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.dock-scroll::-webkit-scrollbar-thumb {
+  background: rgba(56, 42, 28, 0.16);
+  border-radius: 999px;
+}

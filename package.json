@@ -1,0 +1,19 @@
+{
+  "name": "muning",
+  "version": "1.0.0",
+  "description": "A tiny desktop cat that follows your pointer",
+  "main": "main.js",
+  "author": "Joshua F. Floresta",
+  "license": "MIT",
+  "scripts": { "start": "electron .", "dist": "electron-builder" },
+  "dependencies": { "uiohook-napi": "^1.5.5" },
+  "devDependencies": { "electron": "^45.8.2", "electron-builder": "^26.18.0" },
+  "build": {
+    "appId": "ph.muning.app",
+    "productName": "Muning",
+    "files": ["*.js", "*.html"],
+    "win": { "target": "portable" },
+    "mac": { "target": "dmg" },
+    "linux": { "target": "AppImage", "category": "Utility" }
+  }
+}
