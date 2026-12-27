@@ -1,22 +1,24 @@
 import { useEffect, useRef } from 'react'
+import type { CursorTheme } from '../types/pet'
 
 interface CustomCursorProps {
-  /** Hide when any modal dialog is open */
   disabled: boolean
-  /** Current hovered/active interaction mode */
   mode: 'default' | 'prop' | 'grabbing'
+  theme: CursorTheme
 }
 
 /**
- * Ultra-responsive GPU-composited custom desk-mat cursor (zero React re-renders per frame).
- * Automatically hides over interactive UI buttons/inputs/modals so native UX stays crisp.
+ * Crisp GPU-composited cursor dot / glowing laser pointer that stays detached
+ * ahead of the chasing pet (zero React re-renders per frame).
  */
-export function CustomCursor({ disabled, mode }: CustomCursorProps) {
+export function CustomCursor({ disabled, mode, theme }: CustomCursorProps) {
   const outerRef = useRef<HTMLDivElement | null>(null)
+  const glowRef = useRef<HTMLDivElement | null>(null)
   const ringRef = useRef<HTMLDivElement | null>(null)
   const dotRef = useRef<HTMLDivElement | null>(null)
   const modeRef = useRef(mode)
   const disabledRef = useRef(disabled)
+  const themeRef = useRef(theme)
 
   useEffect(() => {
     modeRef.current = mode
@@ -24,9 +26,11 @@ export function CustomCursor({ disabled, mode }: CustomCursorProps) {
   useEffect(() => {
     disabledRef.current = disabled
   }, [disabled])
+  useEffect(() => {
+    themeRef.current = theme
+  }, [theme])
 
   useEffect(() => {
-    // Only enable on devices with a real mouse/fine pointer
     if (typeof window === 'undefined' || !window.matchMedia('(pointer: fine)').matches) {
       return
     }
@@ -39,30 +43,45 @@ export function CustomCursor({ disabled, mode }: CustomCursorProps) {
     let ry = -100
     let rafId = 0
 
-    const updateVisual = (now: number) => {
+    const animate = (now: number) => {
+      const th = themeRef.current
+      const isLaser = Boolean(th.isLaser)
       rx += (x - rx) * 0.28
       ry += (y - ry) * 0.28
 
       if (outerRef.current) {
         outerRef.current.style.opacity = visible && !disabledRef.current ? '1' : '0'
       }
+
       if (dotRef.current) {
-        const s = pressing ? 0.65 : modeRef.current === 'grabbing' ? 0.55 : 1
-        dotRef.current.style.transform = `translate3d(${(x - 4).toFixed(1)}px, ${(y - 4).toFixed(1)}px, 0) scale(${s})`
+        const dotScale = pressing ? 1.35 : modeRef.current === 'grabbing' ? 0.65 : isLaser ? 1.05 : 1
+        dotRef.current.style.transform = `translate3d(${(x - 5).toFixed(1)}px, ${(y - 5).toFixed(1)}px, 0) scale(${dotScale})`
+        dotRef.current.style.backgroundColor = isLaser ? '#FFFFFF' : th.color
+        dotRef.current.style.boxShadow = isLaser
+          ? `0 0 0 2.5px ${th.color}, 0 0 12px 3px ${th.glow}, 0 0 24px 6px ${th.glow}`
+          : `0 0 0 2px #FFFFFF, 0 2px 6px rgba(17,17,17,0.22)`
       }
+
+      if (glowRef.current) {
+        const pulse = isLaser ? 1 + Math.sin(now * 0.018) * 0.14 : 1
+        glowRef.current.style.opacity = isLaser ? (pressing ? '0.95' : '0.68') : '0'
+        glowRef.current.style.transform = `translate3d(${(x - 18).toFixed(1)}px, ${(y - 18).toFixed(1)}px, 0) scale(${pulse.toFixed(3)})`
+        glowRef.current.style.background = `radial-gradient(circle, ${th.glow} 0%, transparent 72%)`
+      }
+
       if (ringRef.current) {
         const isProp = modeRef.current === 'prop'
         const isGrab = modeRef.current === 'grabbing'
-        const baseScale = isGrab ? 1.18 : isProp ? 1.38 : pressing ? 0.78 : 1
+        const baseScale = isGrab ? 1.18 : isProp ? 1.38 : pressing ? 0.72 : isLaser ? 0.88 : 1
         const breathe = isProp ? Math.sin(now * 0.006) * 0.05 : 0
         ringRef.current.style.transform = `translate3d(${(rx - 15).toFixed(1)}px, ${(ry - 15).toFixed(1)}px, 0) scale(${(baseScale + breathe).toFixed(3)})`
         ringRef.current.style.borderColor =
-          isGrab || isProp ? 'rgba(255, 122, 89, 0.9)' : pressing ? 'rgba(255, 122, 89, 0.85)' : 'rgba(35, 30, 26, 0.28)'
-        ringRef.current.style.backgroundColor =
-          isGrab ? 'rgba(255, 122, 89, 0.14)' : isProp ? 'rgba(255, 122, 89, 0.08)' : 'transparent'
+          isGrab || isProp || pressing || isLaser ? th.color : 'rgba(17, 17, 17, 0.24)'
+        ringRef.current.style.opacity = isLaser && !isProp && !isGrab && !pressing ? '0.45' : '1'
+        ringRef.current.style.backgroundColor = isGrab ? th.glow : isProp ? th.glow.replace(/0\.\d+\)/, '0.12)') : 'transparent'
       }
 
-      rafId = requestAnimationFrame(updateVisual)
+      rafId = requestAnimationFrame(animate)
     }
 
     const onMove = (e: PointerEvent) => {
@@ -90,7 +109,7 @@ export function CustomCursor({ disabled, mode }: CustomCursorProps) {
     window.addEventListener('pointerdown', onDown, { passive: true })
     window.addEventListener('pointerup', onUp, { passive: true })
     document.addEventListener('pointerleave', onLeave)
-    rafId = requestAnimationFrame(updateVisual)
+    rafId = requestAnimationFrame(animate)
 
     return () => {
       window.removeEventListener('pointermove', onMove)
@@ -108,15 +127,21 @@ export function CustomCursor({ disabled, mode }: CustomCursorProps) {
       style={{ opacity: 0 }}
       aria-hidden="true"
     >
-      {/* Trailing soft halo ring */}
+      {/* Ambient glowing halo (active in laser pointer mode) */}
+      <div
+        ref={glowRef}
+        className="fixed left-0 top-0 h-[36px] w-[36px] rounded-full will-change-transform"
+        style={{ opacity: 0 }}
+      />
+      {/* Trailing magnetic ring */}
       <div
         ref={ringRef}
         className="fixed left-0 top-0 h-[30px] w-[30px] rounded-full border-[1.75px] will-change-transform transition-[border-color,background-color] duration-150"
       />
-      {/* Instant 1:1 center pointer dot */}
+      {/* Instant 1:1 glowing cursor/laser dot */}
       <div
         ref={dotRef}
-        className="fixed left-0 top-0 h-[8px] w-[8px] rounded-full bg-[#FF7A59] ring-[1.5px] ring-white shadow-[0_1px_4px_rgba(35,30,26,0.28)] will-change-transform"
+        className="fixed left-0 top-0 h-[10px] w-[10px] rounded-full will-change-transform"
       />
     </div>
   )

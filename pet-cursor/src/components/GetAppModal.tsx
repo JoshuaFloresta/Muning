@@ -30,12 +30,12 @@ export function GetAppModal({ open, pet, onClose }: GetAppModalProps) {
       onClick={onClose}
     >
       <div
-        className="anim-modal-in w-full max-w-[440px] overflow-hidden rounded-[28px] bg-[#FAF6F0] shadow-[0_24px_70px_rgba(35,30,26,0.2)] ring-1 ring-[#231E1A]/8"
+        className="anim-modal-in w-full max-w-[440px] overflow-hidden rounded-[28px] bg-[#F9F9F9] shadow-[0_24px_70px_rgba(17,17,17,0.16)] ring-1 ring-[#111111]/8"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between border-b border-[#231E1A]/[0.06] bg-white px-6 pt-5 pb-4">
+        <div className="flex items-start justify-between border-b border-[#111111]/[0.06] bg-white px-6 pt-5 pb-4">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF1E6] ring-2 ring-[#FF7A59]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F4C430]/20 ring-2 ring-[#F4C430]">
               <PetAvatar pet={pet} size={36} />
             </div>
             <div>
@@ -90,7 +90,7 @@ export function GetAppModal({ open, pet, onClose }: GetAppModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FF7A59] px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_3px_10px_rgba(255,122,89,0.28)] transition-colors hover:bg-[#F36947]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#F4C430] px-5 py-2.5 text-[13.5px] font-bold text-[#111111] shadow-[0_3px_10px_rgba(244,196,48,0.28)] transition-colors hover:bg-[#E7B622]"
             >
               <Sparkles className="h-4 w-4" />
               Back to mat

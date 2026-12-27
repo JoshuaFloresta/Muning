@@ -1,11 +1,14 @@
-import { useId } from 'react'
 import type { CSSProperties, MutableRefObject } from 'react'
 import { STATE_MAP } from '../config/states'
-import type { PetConfig, PetRigRefs, PetState } from '../types/pet'
+import type { MovePose, PetConfig, PetRigRefs, PetState } from '../types/pet'
 
 interface PetSpriteProps {
   pet: PetConfig
   state: PetState
+  /** Sub-pose inside `move` state (idle / walk / trot / turn / leap) */
+  movePose?: MovePose
+  /** Stepped frame index (0..3) for snappy frame-by-frame 2D animation */
+  frameIndex?: number
   size?: number
   facingLeft?: boolean
   showRestCushion?: boolean
@@ -14,21 +17,22 @@ interface PetSpriteProps {
   rigRef?: MutableRefObject<PetRigRefs>
   proceduralRig?: boolean
   hideGroundShadow?: boolean
+  /** Optional accent color for tap ripples (tracks cursor/laser theme) */
+  accentColor?: string
   className?: string
-  outlineRadius?: number
 }
 
 /**
- * Bulletproof multi-part chibi sticker SVG renderer.
- * Every rigged `<g>` bone uses native SVG `transform` attributes with explicit
- * `data-pivot` viewBox coordinates (updated in usePetPhysics), guaranteeing zero
- * detached heads, zero drifting limbs, and identical rendering across all browsers.
- *
- * Also retains the clean PNG/WebP sprite sheet adapter using CSS `steps()`.
+ * Minimalist flat 2D cartoon pet silhouette renderer (NO harsh borders or white sticker outlines).
+ * Features oversized expressive eyes (#F5C842 on Black Cat) that blink and glance toward
+ * movement, tiny pointed ears, a curved tapering tail, frame-by-frame `Move` sub-poses
+ * (idle, walk, trot, turn, leap), and a compact rounded ball `Scroll` silhouette.
  */
 export function PetSprite({
   pet,
   state,
+  movePose = 'walk',
+  frameIndex = 0,
   size = 148,
   facingLeft = false,
   showRestCushion = true,
@@ -37,13 +41,9 @@ export function PetSprite({
   rigRef,
   proceduralRig = false,
   hideGroundShadow = false,
+  accentColor = '#F4C430',
   className = '',
-  outlineRadius,
 }: PetSpriteProps) {
-  const reactId = useId().replace(/:/g, '')
-  const filterId = `pawsy-sticker-${reactId}`
-  const ballClipId = `pawsy-ball-clip-${reactId}`
-
   // Drop-in external PNG/WebP sprite sheet adapter
   if (pet.spriteSheet?.states[state]) {
     const sheet = pet.spriteSheet
@@ -76,7 +76,13 @@ export function PetSprite({
   }
 
   const p = pet.palette
-  const radius = outlineRadius ?? (size >= 100 ? 3.8 : 2.6)
+  const isBlackCat = pet.id === 'black-cat'
+  const isOrangeCat = pet.id === 'orange-cat'
+  const isPug = pet.species === 'pug'
+  const isDachshund = pet.species === 'dachshund'
+  const isHamster = pet.species === 'hamster'
+  const isRabbit = pet.species === 'rabbit'
+  const isDogLike = pet.species === 'dog' || pet.species === 'retriever'
   const pauseStyle: CSSProperties | undefined = paused ? { animationPlayState: 'paused' } : undefined
 
   const bindRig = <K extends keyof PetRigRefs>(key: K) =>
@@ -86,7 +92,13 @@ export function PetSprite({
         }
       : undefined
 
-  // Only animate miniature dock/modal tiles when active (not paused)
+  // Discrete frame-by-frame gait offsets for snappy playful 2D animation
+  const f = frameIndex % 4
+  const stepLegA = movePose === 'idle' ? 0 : f === 0 ? -13 : f === 1 ? 0 : f === 2 ? 13 : 0
+  const stepLegB = -stepLegA
+  const bodyBob = movePose === 'idle' ? 0 : movePose === 'trot' ? (f % 2 === 1 ? -4.5 : 0.8) : f % 2 === 1 ? -2.2 : 0
+
+  // Thumbnail CSS animation ONLY when active & not procedurally rigged
   const miniAnimClass =
     proceduralRig || paused
       ? undefined
@@ -109,76 +121,31 @@ export function PetSprite({
       case 'cat':
         return (
           <g>
-            <path
-              d={`M ${cx - 16} ${cy - 4} L ${cx - 17} ${cy - 25} L ${cx - 2} ${cy - 12} Z`}
-              fill={p.earOuter}
-              stroke={p.earOuter}
-              strokeWidth="2.8"
-              strokeLinejoin="round"
-            />
-            <path
-              d={`M ${cx - 13.5} ${cy - 8.5} L ${cx - 14} ${cy - 19.5} L ${cx - 5} ${cy - 11.5} Z`}
-              fill={p.earInner}
-            />
+            <path d={`M ${cx - 14} ${cy - 6} L ${cx - 15} ${cy - 23} L ${cx - 3} ${cy - 13} Z`} fill={p.earOuter} />
+            {!isBlackCat && <path d={`M ${cx - 12} ${cy - 9} L ${cx - 12.5} ${cy - 18.5} L ${cx - 5.5} ${cy - 12} Z`} fill={p.earInner} />}
           </g>
         )
       case 'rabbit':
         return (
           <g>
-            <ellipse
-              cx={cx - 8}
-              cy={cy - 25}
-              rx="5.6"
-              ry="16"
-              transform={`rotate(-11 ${cx - 8} ${cy - 25})`}
-              fill={p.earOuter}
-            />
-            <ellipse
-              cx={cx - 8}
-              cy={cy - 24}
-              rx="2.6"
-              ry="10.2"
-              transform={`rotate(-11 ${cx - 8} ${cy - 24})`}
-              fill={p.earInner}
-            />
+            <ellipse cx={cx - 8} cy={cy - 24} rx="5.2" ry="15" transform={`rotate(-11 ${cx - 8} ${cy - 24})`} fill={p.earOuter} />
+            <ellipse cx={cx - 8} cy={cy - 23} rx="2.4" ry="9.5" transform={`rotate(-11 ${cx - 8} ${cy - 23})`} fill={p.earInner} />
           </g>
         )
       case 'hamster':
         return (
           <g>
-            <circle cx={cx - 13.5} cy={cy - 12.5} r="6.8" fill={p.earOuter} />
-            <circle cx={cx - 13.5} cy={cy - 12.5} r="3.8" fill={p.earInner} />
+            <circle cx={cx - 13} cy={cy - 12} r="6.2" fill={p.earOuter} />
+            <circle cx={cx - 13} cy={cy - 12} r="3.4" fill={p.earInner} />
           </g>
         )
       case 'dachshund':
-        return (
-          <path
-            d={`M ${cx - 13} ${cy - 10} C ${cx - 25} ${cy - 7} ${cx - 26} ${cy + 14} ${cx - 18} ${cy + 17} C ${cx - 13} ${cy + 17} ${cx - 12} ${cy + 4} ${cx - 11} ${cy - 4} Z`}
-            fill={p.earOuter}
-          />
-        )
+        return <path d={`M ${cx - 12} ${cy - 9} C ${cx - 24} ${cy - 6} ${cx - 25} ${cy + 14} ${cx - 17} ${cy + 16} C ${cx - 13} ${cy + 16} ${cx - 12} ${cy + 4} ${cx - 11} ${cy - 4} Z`} fill={p.earOuter} />
       case 'pug':
-        return (
-          <path
-            d={`M ${cx - 8} ${cy - 15} L ${cx - 23} ${cy - 9} L ${cx - 17} ${cy + 3} Z`}
-            fill={p.earOuter}
-            stroke={p.earOuter}
-            strokeWidth="2.8"
-            strokeLinejoin="round"
-          />
-        )
+        return <path d={`M ${cx - 8} ${cy - 14} L ${cx - 22} ${cy - 8} L ${cx - 16} ${cy + 3} Z`} fill={p.earOuter} />
       case 'dog':
       case 'retriever':
-        return (
-          <ellipse
-            cx={cx - 17}
-            cy={cy}
-            rx="6.8"
-            ry="13"
-            transform={`rotate(20 ${cx - 17} ${cy})`}
-            fill={p.earOuter}
-          />
-        )
+        return <ellipse cx={cx - 16} cy={cy} rx="6.4" ry="12.5" transform={`rotate(20 ${cx - 16} ${cy})`} fill={p.earOuter} />
     }
   }
 
@@ -187,77 +154,69 @@ export function PetSprite({
       case 'cat':
         return (
           <g>
-            <path
-              d={`M ${cx + 2} ${cy - 12} L ${cx + 17} ${cy - 25} L ${cx + 16} ${cy - 4} Z`}
-              fill={p.earOuter}
-              stroke={p.earOuter}
-              strokeWidth="2.8"
-              strokeLinejoin="round"
-            />
-            <path
-              d={`M ${cx + 5} ${cy - 11.5} L ${cx + 14} ${cy - 19.5} L ${cx + 13.5} ${cy - 8.5} Z`}
-              fill={p.earInner}
-            />
+            <path d={`M ${cx + 3} ${cy - 13} L ${cx + 15} ${cy - 23} L ${cx + 14} ${cy - 6} Z`} fill={p.earOuter} />
+            {!isBlackCat && <path d={`M ${cx + 5.5} ${cy - 12} L ${cx + 12.5} ${cy - 18.5} L ${cx + 12} ${cy - 9} Z`} fill={p.earInner} />}
           </g>
         )
       case 'rabbit':
         return (
           <g>
-            <ellipse
-              cx={cx + 8}
-              cy={cy - 26}
-              rx="5.6"
-              ry="16"
-              transform={`rotate(10 ${cx + 8} ${cy - 26})`}
-              fill={p.earOuter}
-            />
-            <ellipse
-              cx={cx + 8}
-              cy={cy - 25}
-              rx="2.6"
-              ry="10.2"
-              transform={`rotate(10 ${cx + 8} ${cy - 25})`}
-              fill={p.earInner}
-            />
+            <ellipse cx={cx + 8} cy={cy - 25} rx="5.2" ry="15" transform={`rotate(10 ${cx + 8} ${cy - 25})`} fill={p.earOuter} />
+            <ellipse cx={cx + 8} cy={cy - 24} rx="2.4" ry="9.5" transform={`rotate(10 ${cx + 8} ${cy - 24})`} fill={p.earInner} />
           </g>
         )
       case 'hamster':
         return (
           <g>
-            <circle cx={cx + 13.5} cy={cy - 12.5} r="6.8" fill={p.earOuter} />
-            <circle cx={cx + 13.5} cy={cy - 12.5} r="3.8" fill={p.earInner} />
+            <circle cx={cx + 13} cy={cy - 12} r="6.2" fill={p.earOuter} />
+            <circle cx={cx + 13} cy={cy - 12} r="3.4" fill={p.earInner} />
           </g>
         )
       case 'dachshund':
-        return (
-          <path
-            d={`M ${cx + 13} ${cy - 10} C ${cx + 25} ${cy - 7} ${cx + 26} ${cy + 14} ${cx + 18} ${cy + 17} C ${cx + 13} ${cy + 17} ${cx + 12} ${cy + 4} ${cx + 11} ${cy - 4} Z`}
-            fill={p.earOuter}
-          />
-        )
+        return <path d={`M ${cx + 12} ${cy - 9} C ${cx + 24} ${cy - 6} ${cx + 25} ${cy + 14} ${cx + 17} ${cy + 16} C ${cx + 13} ${cy + 16} ${cx + 12} ${cy + 4} ${cx + 11} ${cy - 4} Z`} fill={p.earOuter} />
       case 'pug':
-        return (
-          <path
-            d={`M ${cx + 8} ${cy - 15} L ${cx + 23} ${cy - 9} L ${cx + 17} ${cy + 3} Z`}
-            fill={p.earOuter}
-            stroke={p.earOuter}
-            strokeWidth="2.8"
-            strokeLinejoin="round"
-          />
-        )
+        return <path d={`M ${cx + 8} ${cy - 14} L ${cx + 22} ${cy - 8} L ${cx + 16} ${cy + 3} Z`} fill={p.earOuter} />
       case 'dog':
       case 'retriever':
-        return (
-          <ellipse
-            cx={cx + 17}
-            cy={cy}
-            rx="6.8"
-            ry="13"
-            transform={`rotate(-20 ${cx + 17} ${cy})`}
-            fill={p.earOuter}
-          />
-        )
+        return <ellipse cx={cx + 16} cy={cy} rx="6.4" ry="12.5" transform={`rotate(-20 ${cx + 16} ${cy})`} fill={p.earOuter} />
     }
+  }
+
+  /** Curved 2-bone tapering tail (`tail` base + lagged `tailTip` for whippy organic motion!) */
+  const renderCurvedTail = (
+    basePath: string,
+    pivotX: number,
+    pivotY: number,
+    midX: number,
+    midY: number,
+    tipPath: string,
+    tipX: number,
+    tipY: number,
+  ) => {
+    if (isRabbit) {
+      return (
+        <g ref={bindRig('tail')} data-pivot={`${pivotX} ${pivotY}`}>
+          <circle cx={pivotX} cy={pivotY} r="9" fill={p.belly} />
+          <circle cx={pivotX - 2} cy={pivotY - 2} r="3.4" fill="#FFFFFF" opacity={0.45} />
+        </g>
+      )
+    }
+    if (isHamster) {
+      return (
+        <g ref={bindRig('tail')} data-pivot={`${pivotX} ${pivotY}`}>
+          <circle cx={pivotX} cy={pivotY} r="5" fill={p.belly} />
+        </g>
+      )
+    }
+    return (
+      <g ref={bindRig('tail')} data-pivot={`${pivotX} ${pivotY}`}>
+        <path d={basePath} fill="none" stroke={p.bodyDark} strokeWidth="7.8" strokeLinecap="round" strokeLinejoin="round" />
+        <g ref={bindRig('tailTip')} data-pivot={`${midX} ${midY}`}>
+          <path d={tipPath} fill="none" stroke={p.bodyDark} strokeWidth="6.4" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx={tipX} cy={tipY} r="2.7" fill={isOrangeCat ? p.belly : p.bodyDark} />
+        </g>
+      </g>
+    )
   }
 
   const renderFace = (
@@ -265,18 +224,10 @@ export function PetSprite({
     cy: number,
     expression: 'normal' | 'happy' | 'sleep' | 'open' | 'dizzy' = 'normal',
     trackPupils = false,
+    eyeSpread = 7.4,
   ) => {
-    const isBlackCat = pet.id === 'black-cat'
-    const isOrangeCat = pet.id === 'orange-cat'
-    const isPug = pet.species === 'pug'
-    const isDachshund = pet.species === 'dachshund'
-    const isHamster = pet.species === 'hamster'
-    const isRabbit = pet.species === 'rabbit'
-    const isDogLike = pet.species === 'dog' || pet.species === 'retriever'
-
     return (
       <g>
-        {/* Tabby forehead stripes */}
         {isOrangeCat && (
           <g fill={p.accent} opacity={0.85}>
             <rect x={cx - 1.4} y={cy - 13.5} width="2.8" height="6" rx="1.4" />
@@ -284,96 +235,59 @@ export function PetSprite({
             <rect x={cx + 4.4} y={cy - 12} width="2.4" height="5" rx="1.2" transform={`rotate(12 ${cx + 4.4} ${cy - 12})`} />
           </g>
         )}
-
-        {/* Dachshund tan eyebrows */}
         {isDachshund && (
           <g fill={p.accent}>
-            <ellipse cx={cx - 7} cy={cy - 7.5} rx="2.6" ry="1.4" />
-            <ellipse cx={cx + 7} cy={cy - 7.5} rx="2.6" ry="1.4" />
+            <ellipse cx={cx - 7} cy={cy - 7.5} rx="2.5" ry="1.35" />
+            <ellipse cx={cx + 7} cy={cy - 7.5} rx="2.5" ry="1.35" />
           </g>
         )}
-
-        {/* Muzzle / cheek patches */}
         {isPug && (
           <>
             <path d={`M ${cx - 6} ${cy - 10} Q ${cx} ${cy - 12} ${cx + 6} ${cy - 10}`} stroke={p.bodyDark} strokeWidth="1.2" fill="none" strokeLinecap="round" />
-            <ellipse cx={cx} cy={cy + 4.8} rx="9.5" ry="7.2" fill={p.accent} />
+            <ellipse cx={cx} cy={cy + 4.8} rx="9.2" ry="7" fill={p.accent} />
           </>
         )}
-        {(isDogLike || isDachshund) && (
-          <ellipse cx={cx} cy={cy + 5} rx="7.6" ry="5.5" fill={p.belly} />
-        )}
-        {isOrangeCat && (
-          <ellipse cx={cx} cy={cy + 5.5} rx="7.2" ry="4.6" fill={p.belly} opacity={0.92} />
-        )}
+        {(isDogLike || isDachshund) && <ellipse cx={cx} cy={cy + 5} rx="7.5" ry="5.3" fill={p.belly} />}
+        {isOrangeCat && <ellipse cx={cx} cy={cy + 5.5} rx="7" ry="4.4" fill={p.belly} opacity={0.92} />}
         {isHamster && (
           <>
-            <ellipse cx={cx} cy={cy + 5.5} rx="12.8" ry="7.6" fill={p.belly} />
-            <circle cx={cx - 10.8} cy={cy + 2.5} r="4.2" fill={p.cheek} opacity={0.82} />
-            <circle cx={cx + 10.8} cy={cy + 2.5} r="4.2" fill={p.cheek} opacity={0.82} />
+            <ellipse cx={cx} cy={cy + 5.5} rx="12.5" ry="7.4" fill={p.belly} />
+            <circle cx={cx - 10.6} cy={cy + 2.5} r="4.1" fill={p.cheek} opacity={0.8} />
+            <circle cx={cx + 10.6} cy={cy + 2.5} r="4.1" fill={p.cheek} opacity={0.8} />
           </>
         )}
         {isRabbit && (
           <>
-            <circle cx={cx - 9.2} cy={cy + 3.5} r="3.1" fill={p.cheek} opacity={0.78} />
-            <circle cx={cx + 9.2} cy={cy + 3.5} r="3.1" fill={p.cheek} opacity={0.78} />
+            <circle cx={cx - 9} cy={cy + 3.5} r="3" fill={p.cheek} opacity={0.76} />
+            <circle cx={cx + 9} cy={cy + 3.5} r="3" fill={p.cheek} opacity={0.76} />
           </>
         )}
 
-        {/* Delicate cute whiskers for cats, hamster, rabbit */}
-        {(pet.species === 'cat' || isHamster || isRabbit) && (
-          <g stroke={isBlackCat ? '#4E443C' : p.bodyDark} strokeWidth="1" strokeLinecap="round" opacity={0.45}>
-            <path d={`M ${cx - 13} ${cy + 3.5} L ${cx - 21} ${cy + 2}`} />
-            <path d={`M ${cx - 13} ${cy + 6} L ${cx - 20.5} ${cy + 7}`} />
-            <path d={`M ${cx + 13} ${cy + 3.5} L ${cx + 21} ${cy + 2}`} />
-            <path d={`M ${cx + 13} ${cy + 6} L ${cx + 20.5} ${cy + 7}`} />
-          </g>
-        )}
-
-        {/* Eyes */}
         {expression === 'sleep' && (
-          <g stroke={isBlackCat ? p.eye : '#26201C'} strokeWidth="2.2" strokeLinecap="round" fill="none">
-            <path d={`M ${cx - 10.5} ${cy - 0.5} Q ${cx - 7} ${cy + 3} ${cx - 3.5} ${cy - 0.5}`} />
-            <path d={`M ${cx + 3.5} ${cy - 0.5} Q ${cx + 7} ${cy + 3} ${cx + 10.5} ${cy - 0.5}`} />
+          <g stroke={isBlackCat ? p.eye : '#222222'} strokeWidth="2.2" strokeLinecap="round" fill="none">
+            <path d={`M ${cx - eyeSpread - 3.5} ${cy - 0.5} Q ${cx - eyeSpread} ${cy + 3} ${cx - eyeSpread + 3.5} ${cy - 0.5}`} />
+            <path d={`M ${cx + eyeSpread - 3.5} ${cy - 0.5} Q ${cx + eyeSpread} ${cy + 3} ${cx + eyeSpread + 3.5} ${cy - 0.5}`} />
           </g>
         )}
 
         {expression === 'happy' && (
-          <g stroke={isBlackCat ? p.eye : '#26201C'} strokeWidth="2.3" strokeLinecap="round" fill="none">
-            <path d={`M ${cx - 10.5} ${cy + 0.8} Q ${cx - 7} ${cy - 3.8} ${cx - 3.5} ${cy + 0.8}`} />
-            <path d={`M ${cx + 3.5} ${cy + 0.8} Q ${cx + 7} ${cy - 3.8} ${cx + 10.5} ${cy + 0.8}`} />
+          <g stroke={isBlackCat ? p.eye : '#222222'} strokeWidth="2.3" strokeLinecap="round" fill="none">
+            <path d={`M ${cx - eyeSpread - 3.5} ${cy + 0.8} Q ${cx - eyeSpread} ${cy - 3.8} ${cx - eyeSpread + 3.5} ${cy + 0.8}`} />
+            <path d={`M ${cx + eyeSpread - 3.5} ${cy + 0.8} Q ${cx + eyeSpread} ${cy - 3.8} ${cx + eyeSpread + 3.5} ${cy + 0.8}`} />
           </g>
         )}
 
         {expression === 'dizzy' && (
-          <g stroke={isBlackCat ? p.eye : '#26201C'} strokeWidth="1.65" strokeLinecap="round" fill="none">
-            <g transform={`translate(${cx - 7} ${cy - 1})`}>
+          <g stroke={isBlackCat ? p.eye : '#222222'} strokeWidth="1.7" strokeLinecap="round" fill="none">
+            <g transform={`translate(${cx - eyeSpread} ${cy - 1})`}>
               <g>
-                {!paused && (
-                  <animateTransform
-                    attributeName="transform"
-                    type="rotate"
-                    from="0"
-                    to="360"
-                    dur="1.05s"
-                    repeatCount="indefinite"
-                  />
-                )}
+                {!paused && <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="1.0s" repeatCount="indefinite" />}
                 <path d="M 0 0 m -0.4 0 a 1.15 1.15 0 1 0 2.3 0 a 2.5 2.5 0 1 0 -5 0 a 3.9 3.9 0 1 0 7.8 0" />
               </g>
             </g>
-            <g transform={`translate(${cx + 7} ${cy - 1})`}>
+            <g transform={`translate(${cx + eyeSpread} ${cy - 1})`}>
               <g>
-                {!paused && (
-                  <animateTransform
-                    attributeName="transform"
-                    type="rotate"
-                    from="360"
-                    to="0"
-                    dur="1.05s"
-                    repeatCount="indefinite"
-                  />
-                )}
+                {!paused && <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="1.0s" repeatCount="indefinite" />}
                 <path d="M 0 0 m -0.4 0 a 1.15 1.15 0 1 0 2.3 0 a 2.5 2.5 0 1 0 -5 0 a 3.9 3.9 0 1 0 7.8 0" />
               </g>
             </g>
@@ -384,144 +298,71 @@ export function PetSprite({
           <g>
             {isBlackCat ? (
               <>
-                <ellipse cx={cx - 7} cy={cy - 1.5} rx="4.7" ry="5.9" fill={p.eye} />
-                <ellipse cx={cx + 7} cy={cy - 1.5} rx="4.7" ry="5.9" fill={p.eye} />
+                {/* Oversized soulful #F5C842 yellow eyes with glossy kawaii catchlight! */}
+                <ellipse cx={cx - eyeSpread} cy={cy - 1} rx="5.5" ry="6.6" fill={p.eye} />
+                <ellipse cx={cx + eyeSpread} cy={cy - 1} rx="5.5" ry="6.6" fill={p.eye} />
                 <g ref={trackPupils ? bindRig('leftPupil') : undefined}>
-                  <ellipse cx={cx - 7} cy={cy - 1.5} rx="2.2" ry="3.8" fill={p.eyePupil} />
-                  <circle cx={cx - 8} cy={cy - 3.3} r="1.05" fill="#FFFFFF" opacity={0.92} />
+                  <ellipse cx={cx - eyeSpread} cy={cy - 1} rx="2.5" ry="4.3" fill={p.eyePupil} />
+                  <circle cx={cx - eyeSpread - 1.3} cy={cy - 3.3} r="1.25" fill="#FFFFFF" opacity={0.95} />
+                  <circle cx={cx - eyeSpread + 1.1} cy={cy + 1.2} r="0.65" fill="#FFFFFF" opacity={0.65} />
                 </g>
                 <g ref={trackPupils ? bindRig('rightPupil') : undefined}>
-                  <ellipse cx={cx + 7} cy={cy - 1.5} rx="2.2" ry="3.8" fill={p.eyePupil} />
-                  <circle cx={cx + 6} cy={cy - 3.3} r="1.05" fill="#FFFFFF" opacity={0.92} />
+                  <ellipse cx={cx + eyeSpread} cy={cy - 1} rx="2.5" ry="4.3" fill={p.eyePupil} />
+                  <circle cx={cx + eyeSpread - 1.3} cy={cy - 3.3} r="1.25" fill="#FFFFFF" opacity={0.95} />
+                  <circle cx={cx + eyeSpread + 1.1} cy={cy + 1.2} r="0.65" fill="#FFFFFF" opacity={0.65} />
                 </g>
               </>
             ) : (
               <>
                 <g ref={trackPupils ? bindRig('leftPupil') : undefined}>
-                  <circle cx={cx - 7} cy={cy - 1.5} r={isPug ? 3.6 : 3.1} fill={p.eye} />
-                  <circle cx={cx - 8.1} cy={cy - 2.6} r="1.15" fill="#FFFFFF" opacity={0.95} />
+                  <circle cx={cx - eyeSpread} cy={cy - 1.2} r={isPug ? 3.9 : 3.5} fill={p.eye} />
+                  <circle cx={cx - eyeSpread - 1.2} cy={cy - 2.5} r="1.35" fill="#FFFFFF" opacity={0.96} />
+                  <circle cx={cx - eyeSpread + 0.9} cy={cy + 0.4} r="0.6" fill="#FFFFFF" opacity={0.6} />
                 </g>
                 <g ref={trackPupils ? bindRig('rightPupil') : undefined}>
-                  <circle cx={cx + 7} cy={cy - 1.5} r={isPug ? 3.6 : 3.1} fill={p.eye} />
-                  <circle cx={cx + 5.9} cy={cy - 2.6} r="1.15" fill="#FFFFFF" opacity={0.95} />
+                  <circle cx={cx + eyeSpread} cy={cy - 1.2} r={isPug ? 3.9 : 3.5} fill={p.eye} />
+                  <circle cx={cx + eyeSpread - 1.2} cy={cy - 2.5} r="1.35" fill="#FFFFFF" opacity={0.96} />
+                  <circle cx={cx + eyeSpread + 0.9} cy={cy + 0.4} r="0.6" fill="#FFFFFF" opacity={0.6} />
                 </g>
               </>
             )}
 
-            {/* Native SVG scaled eyelids for natural blinking */}
+            {/* Smooth blinking eyelids */}
             {trackPupils && (
               <g
                 ref={bindRig('eyelids')}
-                data-pivot={`${cx} ${cy - 7}`}
-                transform={`translate(${cx} ${cy - 7}) scale(1 0) translate(${-cx} ${-(cy - 7)})`}
+                data-pivot={`${cx} ${cy - 8}`}
+                transform={`translate(${cx} ${cy - 8}) scale(1 0) translate(${-cx} ${-(cy - 8)})`}
               >
-                <ellipse cx={cx - 7} cy={cy - 1.5} rx="5.3" ry="6.5" fill={p.body} />
-                <ellipse cx={cx + 7} cy={cy - 1.5} rx="5.3" ry="6.5" fill={p.body} />
-                <path
-                  d={`M ${cx - 11} ${cy - 0.5} Q ${cx - 7} ${cy + 2.1} ${cx - 3} ${cy - 0.5}`}
-                  stroke={isBlackCat ? p.eye : '#26201C'}
-                  strokeWidth="1.6"
-                  fill="none"
-                  strokeLinecap="round"
-                />
-                <path
-                  d={`M ${cx + 3} ${cy - 0.5} Q ${cx + 7} ${cy + 2.1} ${cx + 11} ${cy - 0.5}`}
-                  stroke={isBlackCat ? p.eye : '#26201C'}
-                  strokeWidth="1.6"
-                  fill="none"
-                  strokeLinecap="round"
-                />
+                <ellipse cx={cx - eyeSpread} cy={cy - 1} rx="5.6" ry="6.8" fill={p.body} />
+                <ellipse cx={cx + eyeSpread} cy={cy - 1} rx="5.6" ry="6.8" fill={p.body} />
+                <path d={`M ${cx - eyeSpread - 4} ${cy} Q ${cx - eyeSpread} ${cy + 2.4} ${cx - eyeSpread + 4} ${cy}`} stroke={isBlackCat ? p.eye : '#222222'} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+                <path d={`M ${cx + eyeSpread - 4} ${cy} Q ${cx + eyeSpread} ${cy + 2.4} ${cx + eyeSpread + 4} ${cy}`} stroke={isBlackCat ? p.eye : '#222222'} strokeWidth="1.6" fill="none" strokeLinecap="round" />
               </g>
             )}
           </g>
         )}
 
-        {/* Nose */}
+        {isOrangeCat && (
+          <>
+            <circle cx={cx - 10.5} cy={cy + 3.2} r="3.2" fill="#F7B2AC" opacity={0.55} />
+            <circle cx={cx + 10.5} cy={cy + 3.2} r="3.2" fill="#F7B2AC" opacity={0.55} />
+          </>
+        )}
         {!isBlackCat && (
-          <ellipse
-            cx={cx}
-            cy={cy + 3.2}
-            rx={isDogLike || isPug || isDachshund ? 3.2 : 2.3}
-            ry={isDogLike || isPug || isDachshund ? 2.2 : 1.7}
-            fill={p.nose}
-          />
+          <ellipse cx={cx} cy={cy + 3.4} rx={isDogLike || isPug || isDachshund ? 3.1 : 2.2} ry={isDogLike || isPug || isDachshund ? 2.1 : 1.6} fill={p.nose} />
         )}
 
-        {/* Mouth */}
         {expression === 'open' ? (
           <g>
-            <ellipse
-              cx={cx}
-              cy={cy + 7.2}
-              rx="3.9"
-              ry="4.2"
-              fill={p.mouth}
-              stroke={isBlackCat ? '#1F1B18' : '#402B2B'}
-              strokeWidth="0.9"
-            />
-            <path
-              d={`M ${cx - 2.6} ${cy + 5.7} Q ${cx} ${cy + 7.6} ${cx + 2.6} ${cy + 5.7}`}
-              fill="#7A2E39"
-              opacity={0.45}
-            />
+            <ellipse cx={cx} cy={cy + 7.2} rx="3.9" ry="4.4" fill={p.mouth} />
+            <ellipse cx={cx} cy={cy + 8.6} rx="2.4" ry="1.8" fill="#FFBAC3" opacity={0.8} />
           </g>
         ) : (
           !isBlackCat && (
-            <path
-              d={`M ${cx - 3.4} ${cy + 5.6} Q ${cx} ${cy + 8.5} ${cx + 3.4} ${cy + 5.6}`}
-              stroke={isPug ? '#1A1310' : '#4B3730'}
-              strokeWidth="1.25"
-              strokeLinecap="round"
-              fill="none"
-            />
+            <path d={`M ${cx - 3.3} ${cy + 5.7} Q ${cx} ${cy + 8.6} ${cx + 3.3} ${cy + 5.7}`} stroke={isPug ? '#1A1310' : '#4B3730'} strokeWidth="1.25" strokeLinecap="round" fill="none" />
           )
         )}
-      </g>
-    )
-  }
-
-  /** Cozy signature Pawsy collar + little golden charm bell! */
-  const renderCollar = (x: number, y: number, w = 22) => {
-    if (!p.collar) return null
-    return (
-      <g>
-        <path
-          d={`M ${x - w / 2} ${y} Q ${x} ${y + 5.5} ${x + w / 2} ${y}`}
-          fill="none"
-          stroke={p.collar}
-          strokeWidth="4.2"
-          strokeLinecap="round"
-        />
-        <circle cx={x} cy={y + 5.2} r="3.2" fill="#F5B73B" stroke="#FFFFFF" strokeWidth="1" />
-      </g>
-    )
-  }
-
-  const renderTail = (pathD: string, pivotX: number, pivotY: number, strokeWidth = 7.8) => {
-    if (pet.species === 'rabbit') {
-      return (
-        <g ref={bindRig('tail')} data-pivot={`${pivotX} ${pivotY}`}>
-          <circle cx={pivotX} cy={pivotY} r="9" fill={p.belly} />
-        </g>
-      )
-    }
-    if (pet.species === 'hamster') {
-      return (
-        <g ref={bindRig('tail')} data-pivot={`${pivotX} ${pivotY}`}>
-          <circle cx={pivotX} cy={pivotY} r="5.2" fill={p.belly} />
-        </g>
-      )
-    }
-    return (
-      <g ref={bindRig('tail')} data-pivot={`${pivotX} ${pivotY}`}>
-        <path
-          d={pathD}
-          fill="none"
-          stroke={p.bodyDark}
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
       </g>
     )
   }
@@ -532,21 +373,25 @@ export function PetSprite({
     expression: 'normal' | 'happy' | 'sleep' | 'open' | 'dizzy' = 'normal',
     tilt = 0,
     trackPupils = false,
+    eyeSpread = 7.4,
   ) => (
-    <g transform={tilt ? `rotate(${tilt} ${cx} ${cy})` : undefined}>
-      <g ref={bindRig('leftEar')} data-pivot={`${cx - 10} ${cy - 8}`}>
-        {renderLeftEar(cx, cy)}
+    <g ref={bindRig('neckHead')} data-pivot={`${cx} ${cy + 13}`}>
+      <g transform={tilt ? `rotate(${tilt} ${cx} ${cy})` : undefined}>
+        <g ref={bindRig('leftEar')} data-pivot={`${cx - 10} ${cy - 8}`}>
+          {renderLeftEar(cx, cy)}
+        </g>
+        <g ref={bindRig('rightEar')} data-pivot={`${cx + 10} ${cy - 8}`}>
+          {renderRightEar(cx, cy)}
+        </g>
+        {/* Baby-schema slightly plumper rounded kawaii head */}
+        <ellipse cx={cx} cy={cy} rx="20.6" ry="17.8" fill={p.body} />
+        {renderFace(cx, cy, expression, trackPupils, eyeSpread)}
       </g>
-      <g ref={bindRig('rightEar')} data-pivot={`${cx + 10} ${cy - 8}`}>
-        {renderRightEar(cx, cy)}
-      </g>
-      <ellipse cx={cx} cy={cy} rx="19.5" ry="17" fill={p.body} />
-      {renderFace(cx, cy, expression, trackPupils)}
     </g>
   )
 
   const renderCoatAccent = (cx: number, cy: number, rx: number, ry: number) => {
-    if (pet.id === 'orange-cat') {
+    if (isOrangeCat) {
       return (
         <g fill={p.accent} opacity={0.72}>
           <ellipse cx={cx - 4} cy={cy - ry * 0.3} rx="6" ry="2.2" />
@@ -554,171 +399,292 @@ export function PetSprite({
         </g>
       )
     }
-    if (pet.species === 'hamster' || pet.species === 'rabbit') {
-      return <ellipse cx={cx - 2} cy={cy + 3} rx={rx * 0.68} ry={ry * 0.68} fill={p.belly} />
-    }
-    if (pet.species === 'dachshund') {
-      return <ellipse cx={cx - 8} cy={cy + 2} rx="6.5" ry="9" fill={p.belly} />
-    }
-    if (pet.species === 'retriever' || pet.species === 'dog') {
-      return <ellipse cx={cx - 8} cy={cy + 1} rx="7.5" ry="10" fill={p.belly} opacity={0.85} />
-    }
+    if (isHamster || isRabbit) return <ellipse cx={cx - 2} cy={cy + 3} rx={rx * 0.68} ry={ry * 0.68} fill={p.belly} />
+    if (isDachshund) return <ellipse cx={cx - 8} cy={cy + 2} rx="6.5" ry="9" fill={p.belly} />
+    if (isDogLike) return <ellipse cx={cx - 8} cy={cy + 1} rx="7.5" ry="10" fill={p.belly} opacity={0.85} />
     return null
   }
 
-  /** Every single pose is anchored cleanly inside viewBox 0 0 132 132 with zero CSS pivot bugs! */
+  /** Renders all crisp 2D poses inside `move` with full skeletal bone hierarchy! */
+  const renderMovePose = () => {
+    if (movePose === 'idle') {
+      return (
+        <g ref={bindRig('spine')} data-pivot="66 96">
+          {renderCurvedTail('M 84 96 C 95 97 102 91 103 82', 84, 96, 103, 82, 'M 103 82 C 104 75 101 70 98 66', 98, 66)}
+          <path d="M 48 104 C 46 80 54 67 66 67 C 78 67 86 80 86 104 C 86 108 48 108 48 104 Z" fill={p.body} />
+          {renderCoatAccent(67, 89, 17, 15)}
+          <ellipse cx="58" cy="105" rx="6.8" ry="4" fill={isDachshund ? p.accent : p.body} />
+          <ellipse cx="75" cy="105" rx="6.8" ry="4" fill={isDachshund ? p.accent : p.body} />
+          {renderHead(66, 55, 'normal', 0, true, 7.8)}
+        </g>
+      )
+    }
+
+    if (movePose === 'turn') {
+      return (
+        <g ref={bindRig('spine')} data-pivot="66 92">
+          {renderCurvedTail('M 82 92 C 94 94 102 86 102 74', 82, 92, 102, 74, 'M 102 74 C 102 65 99 59 95 55', 95, 55)}
+          <ellipse cx="66" cy="84" rx="22.5" ry="19" fill={p.body} />
+          {renderCoatAccent(66, 86, 18, 15)}
+          <path d="M 55 95 L 54 107" stroke={p.bodyDark} strokeWidth="9.2" strokeLinecap="round" />
+          <path d="M 76 95 L 77 107" stroke={p.body} strokeWidth="9.2" strokeLinecap="round" />
+          {renderHead(66, 55, 'normal', -4, true, 7.4)}
+        </g>
+      )
+    }
+
+    if (movePose === 'back') {
+      const hindBob = proceduralRig ? 0 : f % 2 === 1 ? -2.8 : 0.6
+      return (
+        <g ref={bindRig('spine')} data-pivot="66 90" transform={`translate(0 ${hindBob})`}>
+          <g ref={bindRig('backPawL')} data-pivot="55 88">
+            <path d="M 55 88 L 53 108" stroke={p.bodyDark} strokeWidth="9.6" strokeLinecap="round" />
+            {isDachshund && <circle cx="53" cy="108" r="3.8" fill={p.accent} />}
+          </g>
+          <g ref={bindRig('backPawR')} data-pivot="77 88">
+            <path d="M 77 88 L 79 108" stroke={p.bodyDark} strokeWidth="9.6" strokeLinecap="round" />
+            {isDachshund && <circle cx="79" cy="108" r="3.8" fill={p.accent} />}
+          </g>
+
+          <ellipse cx="66" cy="84" rx={isHamster ? 25 : 22.5} ry="18.5" fill={p.body} />
+          {isOrangeCat && (
+            <g fill={p.accent} opacity={0.85}>
+              <rect x="57" y="72" width="18" height="3.4" rx="1.7" />
+              <rect x="54" y="79" width="24" height="3.6" rx="1.8" />
+              <rect x="58" y="86" width="16" height="3.2" rx="1.6" />
+            </g>
+          )}
+          {isHamster && <rect x="63" y="66" width="6" height="28" rx="3" fill={p.bodyDark} opacity={0.7} />}
+          {isBlackCat && <ellipse cx="66" cy="79" rx="11" ry="8" fill="#1E1E1E" opacity={0.5} />}
+
+          <g ref={bindRig('neckHead')} data-pivot="66 68">
+            <g ref={bindRig('leftEar')} data-pivot="56 48">{renderLeftEar(66, 55)}</g>
+            <g ref={bindRig('rightEar')} data-pivot="76 48">{renderRightEar(66, 55)}</g>
+            <ellipse cx="66" cy="55" rx="20.2" ry="17.2" fill={p.body} />
+            {isOrangeCat && (
+              <g fill={p.accent} opacity={0.75}>
+                <rect x="64.5" y="41" width="3" height="8" rx="1.5" />
+                <rect x="59" y="43" width="2.4" height="6" rx="1.2" transform="rotate(-12 59 43)" />
+                <rect x="70.6" y="43" width="2.4" height="6" rx="1.2" transform="rotate(12 70.6 43)" />
+              </g>
+            )}
+          </g>
+
+          {isRabbit ? (
+            <g ref={bindRig('tail')} data-pivot="66 90">
+              <circle cx="66" cy="90" r="9.5" fill={p.belly} />
+            </g>
+          ) : isHamster ? (
+            <g ref={bindRig('tail')} data-pivot="66 92">
+              <circle cx="66" cy="92" r="5" fill={p.belly} />
+            </g>
+          ) : (
+            <g ref={bindRig('tail')} data-pivot="66 92">
+              <path d={isPug ? 'M 66 92 C 56 88 57 74 68 74 C 76 74 75 86 67 86' : 'M 66 92 C 66 80 68 72 68 64'} fill="none" stroke={p.bodyDark} strokeWidth="7.8" strokeLinecap="round" />
+              {!isPug && (
+                <g ref={bindRig('tailTip')} data-pivot="68 64">
+                  <path d="M 68 64 C 69 56 68 50 66 46" fill="none" stroke={p.bodyDark} strokeWidth="6.4" strokeLinecap="round" />
+                  <circle cx="66" cy="46" r="2.7" fill={isOrangeCat ? p.belly : p.bodyDark} />
+                </g>
+              )}
+            </g>
+          )}
+        </g>
+      )
+    }
+
+    if (movePose === 'backDiag') {
+      const diagBob = proceduralRig ? 0 : f % 2 === 1 ? -3.2 : 0.6
+      return (
+        <g ref={bindRig('spine')} data-pivot="66 86" transform={`translate(0 ${diagBob})`}>
+          {renderCurvedTail('M 84 86 C 95 86 104 80 107 72', 84, 86, 107, 72, 'M 107 72 C 110 64 111 58 110 54', 110, 54)}
+          <g ref={bindRig('backPawR')} data-pivot="79 88">
+            <path d="M 79 88 L 83 107" stroke={p.bodyDark} strokeWidth="9.4" strokeLinecap="round" />
+          </g>
+          <g ref={bindRig('backPawL')} data-pivot="55 88">
+            <path d="M 55 88 L 52 107" stroke={p.bodyDark} strokeWidth="9.4" strokeLinecap="round" />
+          </g>
+          <ellipse cx="67" cy="81" rx={isHamster ? 25 : 24} ry="17.5" transform="rotate(8 67 81)" fill={p.body} />
+          {isOrangeCat && (
+            <g fill={p.accent} opacity={0.82}>
+              <rect x="61" y="69" width="16" height="3.2" rx="1.6" />
+              <rect x="63" y="76" width="18" height="3.2" rx="1.6" />
+            </g>
+          )}
+          <g ref={bindRig('frontPawL')} data-pivot="50 86">
+            <path d="M 50 86 L 47 104" stroke={p.body} strokeWidth="9" strokeLinecap="round" />
+          </g>
+          <g ref={bindRig('neckHead')} data-pivot="58 68">
+            <g ref={bindRig('leftEar')} data-pivot="49 49">{renderLeftEar(58, 55)}</g>
+            <g ref={bindRig('rightEar')} data-pivot="69 49">{renderRightEar(58, 55)}</g>
+            <ellipse cx="58" cy="55" rx="19.6" ry="16.8" fill={p.body} />
+            {isBlackCat ? (
+              <ellipse cx="44" cy="54" rx="2.8" ry="4.7" fill={p.eye} opacity={0.94} />
+            ) : (
+              <circle cx="44.5" cy="54" r="2.4" fill={p.eye} opacity={0.94} />
+            )}
+          </g>
+        </g>
+      )
+    }
+
+    if (movePose === 'leap') {
+      return (
+        <g ref={bindRig('spine')} data-pivot="68 78">
+          {renderCurvedTail('M 92 78 C 102 80 109 79 113 76', 92, 78, 113, 76, 'M 113 76 C 118 73 121 70 122 66', 122, 66)}
+          <g ref={bindRig('backPawR')} data-pivot="85 80">
+            <path d="M 85 80 L 107 98" stroke={p.bodyDark} strokeWidth="9.2" strokeLinecap="round" />
+          </g>
+          <g ref={bindRig('backPawL')} data-pivot="76 84">
+            <path d="M 76 84 L 94 104" stroke={p.body} strokeWidth="9" strokeLinecap="round" />
+          </g>
+          <ellipse cx="69" cy="76" rx="27" ry="15" transform="rotate(14 69 76)" fill={p.body} />
+          {renderCoatAccent(70, 77, 22, 12)}
+          <g ref={bindRig('frontPawL')} data-pivot="48 69">
+            <path d="M 48 69 L 28 53" stroke={p.body} strokeWidth="9.4" strokeLinecap="round" />
+          </g>
+          <g ref={bindRig('frontPawR')} data-pivot="54 74">
+            <path d="M 54 74 L 33 63" stroke={p.bodyDark} strokeWidth="9" strokeLinecap="round" />
+          </g>
+          {renderHead(51, 50, 'normal', -12, true, 7)}
+        </g>
+      )
+    }
+
+    const isTrot = movePose === 'trot'
+    return (
+      <g ref={bindRig('spine')} data-pivot="68 82" transform={proceduralRig ? undefined : `translate(0 ${bodyBob})`}>
+        {renderCurvedTail(
+          isTrot ? 'M 90 80 C 98 76 104 68 104 59' : 'M 90 83 C 99 81 103 73 102 64',
+          90,
+          isTrot ? 80 : 83,
+          isTrot ? 104 : 102,
+          isTrot ? 59 : 64,
+          isTrot ? 'M 104 59 C 104 51 100 45 96 42' : 'M 102 64 C 101 55 97 50 93 46',
+          isTrot ? 96 : 93,
+          isTrot ? 42 : 46,
+        )}
+        <g ref={bindRig('backPawR')} data-pivot="80 86">
+          <path d="M 80 86 L 83 106" stroke={p.bodyDark} strokeWidth="9.4" strokeLinecap="round" transform={proceduralRig ? undefined : `rotate(${stepLegB} 80 86)`} />
+        </g>
+        <g ref={bindRig('backPawL')} data-pivot="55 86">
+          <path d="M 55 86 L 52 106" stroke={p.bodyDark} strokeWidth="9.4" strokeLinecap="round" transform={proceduralRig ? undefined : `rotate(${stepLegA} 55 86)`} />
+        </g>
+        <ellipse cx="68" cy="79" rx={isTrot ? 27.5 : 26} ry={isTrot ? 16.8 : 17.5} fill={p.body} />
+        {renderCoatAccent(68, 79, 24, 15)}
+        <g ref={bindRig('frontPawR')} data-pivot="74 88">
+          <path d="M 74 88 L 76 108" stroke={p.body} strokeWidth="9.6" strokeLinecap="round" transform={proceduralRig ? undefined : `rotate(${stepLegA} 74 88)`} />
+          {isDachshund && <circle cx="76" cy="108" r="4" fill={p.accent} transform={proceduralRig ? undefined : `rotate(${stepLegA} 74 88)`} />}
+        </g>
+        <g ref={bindRig('frontPawL')} data-pivot="50 86">
+          <path d="M 50 86 L 49 107" stroke={p.body} strokeWidth="9.6" strokeLinecap="round" transform={proceduralRig ? undefined : `rotate(${stepLegB} 50 86)`} />
+          {isDachshund && <circle cx="49" cy="107" r="4" fill={p.accent} transform={proceduralRig ? undefined : `rotate(${stepLegB} 50 86)`} />}
+        </g>
+        {renderHead(57, isTrot ? 53 : 54, 'normal', isTrot ? -5 : -2, true, 7.4)}
+      </g>
+    )
+  }
+
   const renderPose = () => {
     switch (state) {
       case 'move':
-        return (
-          <g>
-            {renderTail('M 90 83 C 103 82 106 66 96 50', 90, 83)}
-            <g ref={bindRig('backPawR')} data-pivot="80 86">
-              <path d="M 80 86 L 83 106" stroke={p.bodyDark} strokeWidth="9.2" strokeLinecap="round" />
-            </g>
-            <g ref={bindRig('backPawL')} data-pivot="55 86">
-              <path d="M 55 86 L 52 106" stroke={p.bodyDark} strokeWidth="9.2" strokeLinecap="round" />
-            </g>
-            <ellipse cx="68" cy="79" rx="26.5" ry="17.5" fill={p.body} />
-            {renderCoatAccent(68, 79, 24, 15)}
-            <g ref={bindRig('frontPawR')} data-pivot="74 88">
-              <path d="M 74 88 L 76 108" stroke={p.body} strokeWidth="9.5" strokeLinecap="round" />
-              {pet.species === 'dachshund' && <circle cx="76" cy="108" r="4" fill={p.accent} />}
-            </g>
-            <g ref={bindRig('frontPawL')} data-pivot="50 86">
-              <path d="M 50 86 L 49 107" stroke={p.body} strokeWidth="9.5" strokeLinecap="round" />
-              {pet.species === 'dachshund' && <circle cx="49" cy="107" r="4" fill={p.accent} />}
-            </g>
-            {renderCollar(57, 71, 20)}
-            {renderHead(57, 55, 'normal', -2, true)}
-          </g>
-        )
+        return renderMovePose()
 
       case 'left_click':
         return (
-          <g>
-            {/* Seated body facing forward-left, tapping the ground with front-left paw */}
-            {renderTail('M 84 96 C 102 97 107 87 99 76', 84, 96)}
+          <g ref={bindRig('spine')} data-pivot="66 96">
+            {renderCurvedTail('M 84 96 C 95 97 102 91 103 82', 84, 96, 103, 82, 'M 103 82 C 103 76 100 72 97 68', 97, 68)}
             <ellipse cx="66" cy="87" rx="22" ry="19" fill={p.body} />
             {renderCoatAccent(66, 89, 18, 15)}
-            {/* Planted back/right paw resting solidly on the ground */}
             <path d="M 75 91 L 78 106" stroke={p.bodyDark} strokeWidth="9.2" strokeLinecap="round" />
-            <ellipse cx="78" cy="107.5" rx="6.2" ry="4" fill={pet.species === 'dachshund' ? p.accent : p.bodyDark} />
-            {/* Front-left tapping paw pivoting cleanly from shoulder (55, 84) straight down to ground */}
+            <ellipse cx="78" cy="107.5" rx="6.2" ry="4" fill={isDachshund ? p.accent : p.bodyDark} />
             <g ref={bindRig('frontPawL')} data-pivot="55 84">
               <path d="M 55 84 L 46 105" stroke={p.body} strokeWidth="9.6" strokeLinecap="round" />
-              <ellipse cx="45" cy="107" rx="6.4" ry="4.2" fill={pet.species === 'dachshund' ? p.accent : p.body} />
+              <ellipse cx="45" cy="107" rx="6.4" ry="4.2" fill={isDachshund ? p.accent : p.body} />
+              <circle cx="45" cy="107.2" r="2.2" fill={isBlackCat ? '#333333' : '#F4B6BE'} opacity={0.7} />
             </g>
-            {renderCollar(65, 72, 21)}
-            {renderHead(64, 56, 'normal', -4, true)}
+            {renderHead(64, 55, 'normal', -4, true)}
           </g>
         )
 
       case 'right_click':
         return (
-          <g>
-            {/* Seated body facing forward-right, tapping the ground with opposite front-right paw */}
-            {renderTail('M 48 96 C 30 97 25 87 33 76', 48, 96)}
+          <g ref={bindRig('spine')} data-pivot="66 96">
+            {renderCurvedTail('M 48 96 C 37 97 30 91 29 82', 48, 96, 29, 82, 'M 29 82 C 29 76 32 72 35 68', 35, 68)}
             <ellipse cx="66" cy="87" rx="22" ry="19" fill={p.body} />
             {renderCoatAccent(66, 89, 18, 15)}
-            {/* Planted left paw resting solidly on the ground */}
             <path d="M 57 91 L 54 106" stroke={p.bodyDark} strokeWidth="9.2" strokeLinecap="round" />
-            <ellipse cx="54" cy="107.5" rx="6.2" ry="4" fill={pet.species === 'dachshund' ? p.accent : p.bodyDark} />
-            {/* Front-right tapping paw pivoting cleanly from shoulder (77, 84) straight down to ground */}
+            <ellipse cx="54" cy="107.5" rx="6.2" ry="4" fill={isDachshund ? p.accent : p.bodyDark} />
             <g ref={bindRig('frontPawR')} data-pivot="77 84">
               <path d="M 77 84 L 86 105" stroke={p.body} strokeWidth="9.6" strokeLinecap="round" />
-              <ellipse cx="87" cy="107" rx="6.4" ry="4.2" fill={pet.species === 'dachshund' ? p.accent : p.body} />
+              <ellipse cx="87" cy="107" rx="6.4" ry="4.2" fill={isDachshund ? p.accent : p.body} />
+              <circle cx="87" cy="107.2" r="2.2" fill={isBlackCat ? '#333333' : '#F4B6BE'} opacity={0.7} />
             </g>
-            {renderCollar(67, 72, 21)}
-            {renderHead(68, 56, 'normal', 4, true)}
+            {renderHead(68, 55, 'normal', 4, true)}
           </g>
         )
 
       case 'middle_click':
         return (
-          <g>
-            {renderTail('M 82 94 C 95 98 103 88 94 75', 82, 94)}
-            <ellipse cx="67" cy="82" rx="20" ry="19.5" fill={p.body} />
+          <g ref={bindRig('spine')} data-pivot="67 90">
+            {renderCurvedTail('M 82 94 C 92 96 98 90 99 83', 82, 94, 99, 83, 'M 99 83 C 99 77 95 72 91 69', 91, 69)}
+            <ellipse cx="67" cy="82" rx="20.5" ry="19.5" fill={p.body} />
             {renderCoatAccent(67, 82, 17, 17)}
             <g ref={bindRig('frontPawL')} data-pivot="50 74">
               <path d="M 50 74 L 33 58" stroke={p.body} strokeWidth="9.8" strokeLinecap="round" />
+              <circle cx="32.5" cy="57.5" r="2.5" fill={isBlackCat ? '#333333' : '#F4B6BE'} opacity={0.75} />
             </g>
             <g ref={bindRig('frontPawR')} data-pivot="82 74">
               <path d="M 82 74 L 97 58" stroke={p.body} strokeWidth="9.8" strokeLinecap="round" />
+              <circle cx="97.5" cy="57.5" r="2.5" fill={isBlackCat ? '#333333' : '#F4B6BE'} opacity={0.75} />
             </g>
             <ellipse cx="59" cy="100" rx="6.2" ry="7.6" fill={p.bodyDark} />
             <ellipse cx="75" cy="100" rx="6.2" ry="7.6" fill={p.bodyDark} />
-            {renderCollar(66, 68, 20)}
-            {renderHead(66, 52, 'happy', 0, false)}
+            {renderHead(66, 51, 'happy', 0, false)}
           </g>
         )
 
       case 'drag_yarn':
         return (
-          <g>
-            {/* Dynamic playful lunge / batting crouch reaching right toward the yarn ball (matching video!) */}
-            {renderTail('M 91 71 C 99 54 108 46 104 34', 91, 71, 7.6)}
-            {/* Stretched low playful back */}
-            <path
-              d="M 42 94 C 49 78 70 67 88 70 C 98 72 98 86 89 94 C 74 99 56 99 42 94 Z"
-              fill={p.body}
-            />
+          <g ref={bindRig('spine')} data-pivot="72 86">
+            {renderCurvedTail('M 91 71 C 96 60 102 52 104 45', 91, 71, 104, 45, 'M 104 45 C 106 39 105 34 102 31', 102, 31)}
+            <path d="M 42 94 C 49 78 70 67 88 70 C 98 72 98 86 89 94 C 74 99 56 99 42 94 Z" fill={p.body} />
             {renderCoatAccent(74, 82, 18, 11)}
-            {/* Hind legs braced back */}
             <g ref={bindRig('backPawR')} data-pivot="88 86">
               <path d="M 88 86 L 98 106" stroke={p.bodyDark} strokeWidth="9.2" strokeLinecap="round" />
-              <ellipse cx="99" cy="107" rx="5.5" ry="3.8" fill={pet.species === 'dachshund' ? p.accent : p.bodyDark} />
             </g>
             <g ref={bindRig('backPawL')} data-pivot="80 88">
               <path d="M 80 88 L 87 107" stroke={p.body} strokeWidth="8.8" strokeLinecap="round" />
             </g>
-            {/* Reaching front batting paws stretched forward toward the ball */}
             <g ref={bindRig('frontPawL')} data-pivot="52 90">
               <path d="M 52 90 L 28 95" stroke={p.body} strokeWidth="9.8" strokeLinecap="round" />
-              <circle cx="27" cy="95" r="4.8" fill={pet.species === 'dachshund' ? p.accent : p.body} />
             </g>
             <g ref={bindRig('frontPawR')} data-pivot="58 93">
               <path d="M 58 93 L 34 105" stroke={p.bodyDark} strokeWidth="9.2" strokeLinecap="round" />
-              <circle cx="33" cy="105" r="4.6" fill={pet.species === 'dachshund' ? p.accent : p.bodyDark} />
             </g>
-            {renderCollar(55, 78, 18)}
-            {renderHead(50, 68, 'normal', -10, true)}
+            {renderHead(50, 67, 'normal', -10, true)}
           </g>
         )
 
       case 'load':
         return (
-          <g>
-            {renderTail('M 82 102 C 98 104 107 100 104 97', 82, 102, 7)}
-            <path
-              d="M 46 104 C 45 79 54 66 66 66 C 79 66 87 80 87 104 C 87 108 46 108 46 104 Z"
-              fill={p.body}
-            />
+          <g ref={bindRig('spine')} data-pivot="66 96">
+            {renderCurvedTail('M 82 102 C 92 104 99 103 102 100', 82, 102, 102, 100, 'M 102 100 C 105 98 106 96 105 94', 105, 94)}
+            <path d="M 46 104 C 45 79 54 66 66 66 C 79 66 87 80 87 104 C 87 108 46 108 46 104 Z" fill={p.body} />
             {renderCoatAccent(66, 89, 17, 15)}
-            <ellipse cx="58" cy="104" rx="7" ry="4" fill={pet.species === 'dachshund' ? p.accent : p.body} />
-            <ellipse cx="74" cy="104" rx="7" ry="4" fill={pet.species === 'dachshund' ? p.accent : p.body} />
-            {renderCollar(66, 70, 21)}
-            {renderHead(66, 55, 'normal', 0, true)}
-            {/* Forehead spinner inside explicit centered group using native SVG rotation */}
-            <g transform="translate(66 45)">
+            <ellipse cx="58" cy="104" rx="7" ry="4" fill={isDachshund ? p.accent : p.body} />
+            <ellipse cx="74" cy="104" rx="7" ry="4" fill={isDachshund ? p.accent : p.body} />
+            {renderHead(66, 54, 'normal', 0, true)}
+            <g transform="translate(66 44)">
               <g>
-                {!paused && (
-                  <animateTransform
-                    attributeName="transform"
-                    type="rotate"
-                    from="0"
-                    to="360"
-                    dur="1.1s"
-                    repeatCount="indefinite"
-                  />
-                )}
+                {!paused && <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="1.05s" repeatCount="indefinite" />}
                 {[0, 45, 90, 135, 180, 225, 270, 315].map((deg, idx) => (
                   <circle
                     key={deg}
                     cx={Math.cos((deg * Math.PI) / 180) * 5.2}
                     cy={Math.sin((deg * Math.PI) / 180) * 5.2}
                     r={idx === 0 ? 1.5 : 1.1}
-                    fill={pet.id === 'black-cat' ? '#FFFFFF' : '#231E1A'}
+                    fill={isBlackCat ? '#FFFFFF' : '#111111'}
                     opacity={0.22 + (idx / 7) * 0.78}
                   />
                 ))}
@@ -727,224 +693,198 @@ export function PetSprite({
           </g>
         )
 
-      case 'scroll':
-        return (
-          <g ref={bindRig('scrollBall')} data-pivot="66 76">
-            {/* Compact front-facing tucked spherical roly-poly ball:
-                - X-axis scroll rotates the whole ball CW/CCW around (66, 76)
-                - Y-axis scroll smoothly rolls the face & fur-back band vertically INSIDE clipPath (true 3D sphere illusion!) */}
-            {/* Subtle tail peeking out slightly behind the lower edge */}
-            {pet.species === 'rabbit' ? (
-              <circle cx="88" cy="84" r="6.5" fill={p.belly} />
-            ) : pet.species === 'hamster' ? (
-              <circle cx="86" cy="85" r="4.2" fill={p.belly} />
-            ) : (
-              <path
-                d="M 85 83 C 96 81 97 70 89 65"
-                fill="none"
-                stroke={p.bodyDark}
-                strokeWidth="6.2"
-                strokeLinecap="round"
-              />
-            )}
+      case 'scroll': {
+        const earSym = (side: -1 | 1) => {
+          if (pet.species === 'cat') {
+            return <path d="M -6.5 72 L 0 53 L 6.5 72 Z" fill={p.earOuter} />
+          }
+          if (isRabbit) {
+            return <ellipse cx="0" cy="56" rx="4.5" ry="13.5" transform={`rotate(${side * 7} 0 66)`} fill={p.earOuter} />
+          }
+          if (isHamster) {
+            return <circle cx="0" cy="65" r="5.6" fill={p.earOuter} />
+          }
+          if (isDachshund) {
+            return <path d={`M ${side * -2} 66 C ${side * 10} 70 ${side * 10} 87 ${side * 4} 88 C 0 88 ${side * -2} 79 ${side * -2} 70 Z`} fill={p.earOuter} />
+          }
+          if (isPug) {
+            return <path d={`M ${side * -2} 64 L ${side * 12} 70 L ${side * 5} 79 Z`} fill={p.earOuter} />
+          }
+          return <ellipse cx={side * 2} cy="77" rx="6" ry="11.5" transform={`rotate(${side * -14} ${side * 2} 71)`} fill={p.earOuter} />
+        }
 
-            {/* Symmetrical ears coupled smoothly to the Y-axis spherical tumble */}
-            <g ref={bindRig('scrollEars')}>
-            {pet.species === 'cat' && (
-              <g>
-                <path d="M 48 63 L 49 46 L 62 54 Z" fill={p.earOuter} stroke={p.earOuter} strokeWidth="2.5" strokeLinejoin="round" />
-                <path d="M 51 59 L 51.5 51 L 59 55.5 Z" fill={p.earInner} />
-                <path d="M 84 63 L 83 46 L 70 54 Z" fill={p.earOuter} stroke={p.earOuter} strokeWidth="2.5" strokeLinejoin="round" />
-                <path d="M 81 59 L 80.5 51 L 73 55.5 Z" fill={p.earInner} />
-              </g>
-            )}
-            {pet.species === 'rabbit' && (
-              <g>
-                <ellipse cx="56" cy="48" rx="5.2" ry="13.5" transform="rotate(-18 56 48)" fill={p.earOuter} />
-                <ellipse cx="56" cy="49" rx="2.4" ry="8.5" transform="rotate(-18 56 49)" fill={p.earInner} />
-                <ellipse cx="76" cy="48" rx="5.2" ry="13.5" transform="rotate(18 76 48)" fill={p.earOuter} />
-                <ellipse cx="76" cy="49" rx="2.4" ry="8.5" transform="rotate(18 76 49)" fill={p.earInner} />
-              </g>
-            )}
-            {pet.species === 'hamster' && (
-              <g>
-                <circle cx="51" cy="57" r="6.4" fill={p.earOuter} />
-                <circle cx="51" cy="57" r="3.4" fill={p.earInner} />
-                <circle cx="81" cy="57" r="6.4" fill={p.earOuter} />
-                <circle cx="81" cy="57" r="3.4" fill={p.earInner} />
-              </g>
-            )}
-            {pet.species === 'pug' && (
-              <g>
-                <path d="M 56 54 L 41 61 L 47 72 Z" fill={p.earOuter} stroke={p.earOuter} strokeWidth="2.2" strokeLinejoin="round" />
-                <path d="M 76 54 L 91 61 L 85 72 Z" fill={p.earOuter} stroke={p.earOuter} strokeWidth="2.2" strokeLinejoin="round" />
-              </g>
-            )}
-            {(pet.species === 'dog' || pet.species === 'retriever' || pet.species === 'dachshund') && (
-              <g>
-                <ellipse cx="44" cy="70" rx="6.2" ry={pet.species === 'dachshund' ? 14 : 11.5} transform="rotate(16 44 70)" fill={p.earOuter} />
-                <ellipse cx="88" cy="70" rx="6.2" ry={pet.species === 'dachshund' ? 14 : 11.5} transform="rotate(-16 88 70)" fill={p.earOuter} />
-              </g>
-            )}
+        return (
+          <g ref={bindRig('scrollBall')}>
+            {/* Cozy tucked loaf tail behind haunches — wraps out along the rear curve on side views! */}
+            <g ref={bindRig('scrollTail')} transform="translate(66 0)" opacity={0}>
+              {isRabbit ? (
+                <circle cx="11" cy="96" r="8" fill={p.belly} />
+              ) : isHamster ? (
+                <circle cx="9" cy="98" r="4.8" fill={p.belly} />
+              ) : isPug ? (
+                <path d="M 0 96 C 10 92 14 81 6 79 C 1 79 1 88 5 89" fill="none" stroke={p.bodyDark} strokeWidth="6.4" strokeLinecap="round" />
+              ) : (
+                <path d="M 0 101 C 13 100 20 89 16 74" fill="none" stroke={p.bodyDark} strokeWidth="7.2" strokeLinecap="round" />
+              )}
             </g>
 
-            {/* Spherical ball base */}
-            <circle cx="66" cy="76" r="24" fill={p.body} />
+            {/* Compact, plump flat-bottomed sitting CAT LOAF body (widens lengthwise on side profile!) */}
+            <g ref={bindRig('scrollBody')} transform="translate(66 0)">
+              <path
+                d="M -25 104 C -27 83 -17 72 0 72 C 17 72 27 83 25 104 C 24.5 108 -24.5 108 -25 104 Z"
+                fill={p.body}
+              />
+            </g>
 
-            {/* Clipped 3D-illusion Y-axis rolling face + fur-back stripes */}
-            <g clipPath={`url(#${ballClipId})`}>
-              {/* Soft back/fur stripe band that cycles past during vertical Y-axis somersaults */}
-              <g ref={bindRig('scrollBackBand')} opacity="0">
-                <path d="M 40 72 Q 66 64 92 72" fill="none" stroke={pet.id === 'black-cat' ? '#3E3731' : p.bodyDark} strokeWidth="4.2" strokeLinecap="round" opacity="0.6" />
-                <path d="M 40 81 Q 66 88 92 81" fill="none" stroke={pet.id === 'black-cat' ? '#3E3731' : p.bodyDark} strokeWidth="3.2" strokeLinecap="round" opacity="0.45" />
-                {pet.id === 'orange-cat' && (
-                  <>
-                    <path d="M 42 66 Q 66 59 90 66" fill="none" stroke={p.accent} strokeWidth="3.6" strokeLinecap="round" />
-                    <path d="M 42 78 Q 66 72 90 78" fill="none" stroke={p.accent} strokeWidth="3.6" strokeLinecap="round" />
-                  </>
-                )}
-              </g>
+            {/* Ears anchored deeply inside the crouched loaf head — orbit seamlessly front → side → back */}
+            <g ref={bindRig('scrollEarL')} transform="translate(53 0)">
+              {earSym(-1)}
+            </g>
+            <g ref={bindRig('scrollEarR')} transform="translate(79 0)">
+              {earSym(1)}
+            </g>
 
-              {/* Front face + chest + paws that slide smoothly up/down around the sphere */}
-              <g ref={bindRig('scrollFace')}>
-                <ellipse
-                  cx="66"
-                  cy="86"
-                  rx="15.5"
-                  ry="9.5"
-                  fill={p.belly}
-                  opacity={pet.id === 'black-cat' ? 0.34 : 0.85}
+            {/* Round head tucked LOW & snug directly into the loaf shoulders (no tall neck!) */}
+            <g ref={bindRig('scrollHead')} transform="translate(66 0)">
+              <ellipse cx="0" cy="77" rx="20.5" ry="17.2" fill={p.body} />
+            </g>
+
+            {/* Back loaf coat markings + curled tail across the rump (back half of turntable spin) */}
+            <g ref={bindRig('scrollBackBand')} transform="translate(66 0)" opacity={0}>
+              {isBlackCat && (
+                <>
+                  <ellipse cx="0" cy="89" rx="12.5" ry="8" fill="#1F1F1F" opacity={0.58} />
+                  <path d="M 0 101 C 3 92 4 82 1 73" fill="none" stroke="#242424" strokeWidth="7.2" strokeLinecap="round" />
+                </>
+              )}
+              {isOrangeCat && (
+                <g fill={p.accent} opacity={0.86}>
+                  <rect x="-11" y="81" width="22" height="3.2" rx="1.6" />
+                  <rect x="-14" y="88" width="28" height="3.4" rx="1.7" />
+                  <rect x="-10" y="95" width="20" height="3.1" rx="1.55" />
+                  <rect x="-1.5" y="63" width="3" height="7" rx="1.5" />
+                  <rect x="-6.8" y="64.5" width="2.3" height="5.5" rx="1.15" transform="rotate(-12 -6.8 64.5)" />
+                  <rect x="4.5" y="64.5" width="2.3" height="5.5" rx="1.15" transform="rotate(12 4.5 64.5)" />
+                </g>
+              )}
+              {isHamster && <rect x="-3" y="79" width="6" height="22" rx="3" fill={p.bodyDark} opacity={0.72} />}
+              {isRabbit && <circle cx="0" cy="96" r="9" fill={p.belly} />}
+              {!isRabbit && !isHamster && !isBlackCat && (
+                <path
+                  d={isPug ? 'M 0 98 C -8 93 -7 82 3 82 C 10 82 9 91 1 91' : 'M 0 101 C 3 92 4 82 1 73'}
+                  fill="none"
+                  stroke={p.bodyDark}
+                  strokeWidth="7.2"
+                  strokeLinecap="round"
                 />
+              )}
+            </g>
 
-                {pet.id === 'orange-cat' && (
-                  <g fill={p.accent} opacity={0.85}>
-                    <rect x="64.6" y="54.5" width="2.8" height="6" rx="1.4" />
-                    <rect x="59" y="56" width="2.4" height="5" rx="1.2" transform="rotate(-14 59 56)" />
-                    <rect x="70.6" y="56" width="2.4" height="5" rx="1.2" transform="rotate(14 70.6 56)" />
-                  </g>
-                )}
-                {pet.species === 'dachshund' && (
-                  <g fill={p.accent}>
-                    <ellipse cx="58.5" cy="64" rx="2.5" ry="1.35" />
-                    <ellipse cx="73.5" cy="64" rx="2.5" ry="1.35" />
-                  </g>
-                )}
-                {pet.species === 'pug' && (
-                  <>
-                    <path d="M 60 61 Q 66 59 72 61" stroke={p.bodyDark} strokeWidth="1.2" fill="none" strokeLinecap="round" />
-                    <ellipse cx="66" cy="77.5" rx="9" ry="6.8" fill={p.accent} />
-                  </>
-                )}
-                {pet.species === 'hamster' && (
-                  <>
-                    <circle cx="53.5" cy="75.5" r="4" fill={p.cheek} opacity={0.82} />
-                    <circle cx="78.5" cy="75.5" r="4" fill={p.cheek} opacity={0.82} />
-                  </>
-                )}
-                {pet.species === 'rabbit' && (
-                  <>
-                    <circle cx="54.5" cy="75.5" r="3" fill={p.cheek} opacity={0.78} />
-                    <circle cx="77.5" cy="75.5" r="3" fill={p.cheek} opacity={0.78} />
-                  </>
-                )}
+            {/* Front crouched loaf face & barely-peeking tucked paws */}
+            <g ref={bindRig('scrollFace')} transform="translate(66 0)" opacity={1}>
+              {(isDogLike || isDachshund) && <ellipse cx="0" cy="96" rx="11.5" ry="9" fill={p.belly} opacity={0.88} />}
+              {(isHamster || isRabbit) && <ellipse cx="0" cy="96" rx="13.5" ry="9.5" fill={p.belly} opacity={0.94} />}
+              {isOrangeCat && <ellipse cx="0" cy="96.5" rx="10.5" ry="8" fill={p.belly} opacity={0.86} />}
 
-                {(pet.species === 'cat' || pet.species === 'hamster' || pet.species === 'rabbit') && (
-                  <g stroke={pet.id === 'black-cat' ? '#4E443C' : p.bodyDark} strokeWidth="1" strokeLinecap="round" opacity={0.48}>
-                    <path d="M 52 75 L 43.5 73.5" />
-                    <path d="M 52 78 L 44 79" />
-                    <path d="M 80 75 L 88.5 73.5" />
-                    <path d="M 80 78 L 88 79" />
-                  </g>
-                )}
+              {/* Snug tucked-under loaf paws peeking softly at the base */}
+              <ellipse cx="-8.5" cy="105.5" rx="5.6" ry="2.8" fill={isDachshund ? p.accent : p.body} />
+              <ellipse cx="8.5" cy="105.5" rx="5.6" ry="2.8" fill={isDachshund ? p.accent : p.body} />
 
-                {pet.id === 'black-cat' ? (
-                  <>
-                    <ellipse cx="58" cy="70.5" rx="4.7" ry="5.9" fill={p.eye} />
-                    <ellipse cx="74" cy="70.5" rx="4.7" ry="5.9" fill={p.eye} />
-                    <ellipse cx="58" cy="70.5" rx="2.1" ry="3.7" fill={p.eyePupil} />
-                    <ellipse cx="74" cy="70.5" rx="2.1" ry="3.7" fill={p.eyePupil} />
-                    <circle cx="56.8" cy="68.5" r="1.05" fill="#FFFFFF" opacity={0.92} />
-                    <circle cx="72.8" cy="68.5" r="1.05" fill="#FFFFFF" opacity={0.92} />
-                  </>
-                ) : (
-                  <>
-                    <circle cx="58.5" cy="70.5" r={pet.species === 'pug' ? 3.5 : 3.1} fill={p.eye} />
-                    <circle cx="73.5" cy="70.5" r={pet.species === 'pug' ? 3.5 : 3.1} fill={p.eye} />
-                    <circle cx="57.4" cy="69.4" r="1.15" fill="#FFFFFF" opacity={0.95} />
-                    <circle cx="72.4" cy="69.4" r="1.15" fill="#FFFFFF" opacity={0.95} />
-                    <ellipse
-                      cx="66"
-                      cy="76"
-                      rx={pet.species === 'dog' || pet.species === 'pug' || pet.species === 'retriever' || pet.species === 'dachshund' ? 3.1 : 2.3}
-                      ry={pet.species === 'dog' || pet.species === 'pug' || pet.species === 'retriever' || pet.species === 'dachshund' ? 2.1 : 1.6}
-                      fill={p.nose}
-                    />
-                    <path
-                      d="M 62.6 78.6 Q 66 81.2 69.4 78.6"
-                      stroke={pet.species === 'pug' ? '#1A1310' : '#4B3730'}
-                      strokeWidth="1.25"
-                      strokeLinecap="round"
-                      fill="none"
-                    />
-                  </>
-                )}
+              {/* Markings */}
+              {isOrangeCat && (
+                <g fill={p.accent} opacity={0.85}>
+                  <rect x="-1.4" y="63.5" width="2.8" height="5.5" rx="1.4" />
+                  <rect x="-6.6" y="65" width="2.3" height="4.8" rx="1.15" transform="rotate(-12 -6.6 65)" />
+                  <rect x="4.3" y="65" width="2.3" height="4.8" rx="1.15" transform="rotate(12 4.3 65)" />
+                </g>
+              )}
+              {isPug && <ellipse cx="0" cy="81.8" rx="9.2" ry="6.6" fill={p.accent} />}
+              {isDachshund && (
+                <g fill={p.accent}>
+                  <ellipse cx="-7.2" cy="69.5" rx="2.5" ry="1.35" />
+                  <ellipse cx="7.2" cy="69.5" rx="2.5" ry="1.35" />
+                </g>
+              )}
+              {(isHamster || isRabbit || isOrangeCat) && (
+                <g fill={isOrangeCat ? '#F7B2AC' : p.cheek} opacity={isOrangeCat ? 0.52 : 0.78}>
+                  <circle cx="-10.6" cy="80.8" r={isHamster ? 3.8 : 2.9} />
+                  <circle cx="10.6" cy="80.8" r={isHamster ? 3.8 : 2.9} />
+                </g>
+              )}
 
-                <ellipse cx="56" cy="92.5" rx="6" ry="4.4" fill={pet.species === 'dachshund' ? p.accent : p.bodyDark} />
-                <ellipse cx="76" cy="92.5" rx="6" ry="4.4" fill={pet.species === 'dachshund' ? p.accent : p.bodyDark} />
-              </g>
-
-              {/* Soft sphere shading rim for crisp 3D depth */}
-              <circle cx="57" cy="65" r="16" fill="#FFFFFF" opacity={pet.id === 'black-cat' ? 0.08 : 0.14} />
-              <circle cx="66" cy="76" r="24" fill="none" stroke="#000000" strokeOpacity={0.08} strokeWidth="3" />
+              {/* Iconic wide blank-staring OIIA loaf eyes */}
+              {isBlackCat ? (
+                <>
+                  <ellipse cx="-7.6" cy="76.5" rx="5.5" ry="5.9" fill={p.eye} />
+                  <ellipse cx="7.6" cy="76.5" rx="5.5" ry="5.9" fill={p.eye} />
+                  <circle cx="-7.6" cy="76.5" r="2.8" fill={p.eyePupil} />
+                  <circle cx="7.6" cy="76.5" r="2.8" fill={p.eyePupil} />
+                  <circle cx="-9" cy="74.5" r="1.2" fill="#FFFFFF" opacity={0.95} />
+                  <circle cx="-6.4" cy="78.2" r="0.6" fill="#FFFFFF" opacity={0.65} />
+                  <circle cx="6.2" cy="74.5" r="1.2" fill="#FFFFFF" opacity={0.95} />
+                  <circle cx="8.8" cy="78.2" r="0.6" fill="#FFFFFF" opacity={0.65} />
+                </>
+              ) : (
+                <>
+                  <circle cx="-7.6" cy="76.5" r="3.8" fill={p.eye} />
+                  <circle cx="7.6" cy="76.5" r="3.8" fill={p.eye} />
+                  <circle cx="-8.8" cy="75.1" r="1.3" fill="#FFFFFF" opacity={0.96} />
+                  <circle cx="-6.7" cy="77.7" r="0.58" fill="#FFFFFF" opacity={0.62} />
+                  <circle cx="6.4" cy="75.1" r="1.3" fill="#FFFFFF" opacity={0.96} />
+                  <circle cx="8.5" cy="77.7" r="0.58" fill="#FFFFFF" opacity={0.62} />
+                  <ellipse cx="0" cy="81.5" rx={isDogLike || isPug || isDachshund ? 3 : 2.1} ry={isDogLike || isPug || isDachshund ? 2 : 1.5} fill={p.nose} />
+                  <path d="M -3.1 84.5 L 3.1 84.5" stroke={isPug ? '#1A1310' : '#4B3730'} strokeWidth="1.2" strokeLinecap="round" fill="none" />
+                </>
+              )}
             </g>
           </g>
         )
+      }
 
       case 'volume':
         return (
-          <g>
-            {renderTail('M 84 96 C 102 96 108 88 102 79', 84, 96, 7.2)}
+          <g ref={bindRig('spine')} data-pivot="67 96">
+            {renderCurvedTail('M 84 96 C 95 96 102 91 103 84', 84, 96, 103, 84, 'M 103 84 C 103 79 101 76 98 73', 98, 73)}
             <ellipse cx="67" cy="86" rx="21.5" ry="19.5" fill={p.body} />
             {renderCoatAccent(67, 86, 18, 16)}
             <path d="M 55 95 L 54 107" stroke={p.bodyDark} strokeWidth="9" strokeLinecap="round" />
             <path d="M 73 95 L 75 107" stroke={p.body} strokeWidth="9.5" strokeLinecap="round" />
-            {renderCollar(63, 72, 20)}
-            {renderHead(61, 58, 'open', -10, false)}
+            {renderHead(61, 57, 'open', -10, false)}
           </g>
         )
 
       case 'shake_gently':
         return (
-          <g>
-            {renderTail('M 82 95 C 94 98 100 84 92 73', 82, 95, 7.2)}
+          <g ref={bindRig('spine')} data-pivot="67 95">
+            {renderCurvedTail('M 82 95 C 91 96 97 88 97 80', 82, 95, 97, 80, 'M 97 80 C 97 74 94 70 90 67', 90, 67)}
             <ellipse cx="67" cy="84" rx="20.5" ry="19.5" fill={p.body} />
             {renderCoatAccent(67, 84, 17, 15)}
             <path d="M 58 95 L 57 107" stroke={p.bodyDark} strokeWidth="8.8" strokeLinecap="round" />
             <path d="M 76 95 L 77 107" stroke={p.body} strokeWidth="8.8" strokeLinecap="round" />
-            {renderCollar(66, 70, 20)}
-            {renderHead(66, 55, 'happy', 0, false)}
+            {renderHead(66, 54, 'happy', 0, false)}
           </g>
         )
 
       case 'shake_hard':
         return (
-          <g>
-            {renderTail('M 90 95 C 106 96 112 91 106 87', 90, 95, 6.8)}
+          <g ref={bindRig('spine')} data-pivot="70 88">
+            {renderCurvedTail('M 90 95 C 100 96 106 94 109 91', 90, 95, 109, 91, 'M 109 91 C 112 89 111 86 107 85', 107, 85)}
             <g ref={bindRig('frontPawL')} data-pivot="56 80">
               <path d="M 56 80 L 50 56" stroke={p.body} strokeWidth="8.8" strokeLinecap="round" />
+              <circle cx="49.5" cy="55.5" r="2.2" fill={isBlackCat ? '#333333' : '#F4B6BE'} opacity={0.75} />
             </g>
             <g ref={bindRig('frontPawR')} data-pivot="66 78">
               <path d="M 66 78 L 65 55" stroke={p.bodyDark} strokeWidth="8.8" strokeLinecap="round" />
             </g>
             <g ref={bindRig('backPawL')} data-pivot="77 80">
               <path d="M 77 80 L 82 58" stroke={p.body} strokeWidth="8.8" strokeLinecap="round" />
+              <circle cx="82.5" cy="57.5" r="2.2" fill={isBlackCat ? '#333333' : '#F4B6BE'} opacity={0.75} />
             </g>
             <g ref={bindRig('backPawR')} data-pivot="85 83">
               <path d="M 85 83 L 94 64" stroke={p.bodyDark} strokeWidth="8.2" strokeLinecap="round" />
             </g>
             <ellipse cx="70" cy="88" rx="25" ry="14" fill={p.body} />
-            <ellipse cx="70" cy="83" rx="17" ry="8" fill={p.belly} opacity={pet.id === 'black-cat' ? 0.45 : 0.9} />
-            {/* Properly anchored upside-down dizzy head */}
+            <ellipse cx="70" cy="83" rx="17" ry="8" fill={p.belly} opacity={isBlackCat ? 0.35 : 0.9} />
             <g transform="translate(40 86) rotate(-135)">
               {renderHead(0, 0, 'dizzy', 0, false)}
             </g>
@@ -956,12 +896,12 @@ export function PetSprite({
           <g>
             <ellipse cx="67" cy="91" rx="30" ry="17" fill={p.body} />
             {renderCoatAccent(68, 92, 23, 12)}
-            {pet.species !== 'rabbit' && pet.species !== 'hamster' && (
+            {!isRabbit && !isHamster && (
               <g ref={bindRig('tail')} data-pivot="92 92">
                 <path d="M 92 92 C 98 106 72 109 50 103" fill="none" stroke={p.bodyDark} strokeWidth="7.2" strokeLinecap="round" />
               </g>
             )}
-            {pet.species === 'rabbit' && <circle cx="95" cy="92" r="7.5" fill={p.belly} />}
+            {isRabbit && <circle cx="95" cy="92" r="7.5" fill={p.belly} />}
             {renderHead(54, 83, 'sleep', -6, false)}
           </g>
         )
@@ -969,13 +909,10 @@ export function PetSprite({
   }
 
   const renderFourPointStar = (cx: number, cy: number, s: number, fill: string, cls: string) => (
-    <g className={paused ? undefined : cls} style={pauseStyle}>
+    <g className={paused ? undefined : cls}>
       <path
         d={`M ${cx} ${cy - s} Q ${cx + s * 0.16} ${cy - s * 0.16} ${cx + s} ${cy} Q ${cx + s * 0.16} ${cy + s * 0.16} ${cx} ${cy + s} Q ${cx - s * 0.16} ${cy + s * 0.16} ${cx - s} ${cy} Q ${cx - s * 0.16} ${cy - s * 0.16} ${cx} ${cy - s} Z`}
         fill={fill}
-        stroke="#FFFFFF"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
       />
     </g>
   )
@@ -987,102 +924,39 @@ export function PetSprite({
       style={{ width: size, height: size }}
     >
       <svg viewBox="0 0 132 132" className="w-full h-full overflow-visible" aria-hidden="true">
-        <defs>
-          <filter
-            id={filterId}
-            x="-32%"
-            y="-32%"
-            width="164%"
-            height="164%"
-            colorInterpolationFilters="sRGB"
-          >
-            <feMorphology in="SourceAlpha" operator="dilate" radius={radius} result="dilated" />
-            <feFlood floodColor="#FFFFFF" floodOpacity="1" result="white" />
-            <feComposite in="white" in2="dilated" operator="in" result="outline" />
-            <feMerge>
-              <feMergeNode in="outline" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <clipPath id={ballClipId}>
-            <circle cx="66" cy="76" r="24" />
-          </clipPath>
-        </defs>
-
-        {/* Cozy sage-cream oval nap cushion (fresh Pawsy palette, distinct from original yellow oval) */}
+        {/* Soft yellow oval cushion under Rest state */}
         {state === 'rest' && showRestCushion && (
-          <g>
-            <ellipse cx="66" cy="100" rx="46" ry="16" fill="#DCEBE5" />
-            <ellipse cx="66" cy="99" rx="42" ry="13.5" fill="none" stroke="#FFFFFF" strokeWidth="2" opacity="0.7" />
-          </g>
+          <ellipse cx="66" cy="101" rx="46" ry="15" fill="#F4C430" opacity="0.28" />
         )}
 
-        {/* Internal ground shadow for thumbnail/modal cards */}
+        {/* Soft blurred elliptical shadow for thumbnails/modal cards */}
         {!hideGroundShadow && state !== 'rest' && (
           <ellipse
             cx="67"
             cy={state === 'middle_click' ? 114 : 110}
-            rx={state === 'shake_hard' ? 36 : state === 'drag_yarn' ? 32 : state === 'middle_click' ? 22 : 27}
-            ry="5.6"
-            fill="rgba(48, 34, 18, 0.1)"
+            rx={state === 'shake_hard' ? 35 : state === 'drag_yarn' ? 31 : state === 'middle_click' ? 20 : 26}
+            ry="5"
+            fill="rgba(17, 17, 17, 0.12)"
           />
         )}
 
-        {/* Unified white die-cut sticker pet layer — flipped cleanly via native SVG transform */}
-        <g
-          className={miniAnimClass}
-          style={pauseStyle}
-        >
-          <g
-            filter={`url(#${filterId})`}
-            className={proceduralRig ? 'sticker-hero-shadow' : 'sticker-mini-shadow'}
-          >
-            <g transform={facingLeft && state !== 'scroll' && state !== 'left_click' && state !== 'right_click' ? 'translate(132 0) scale(-1 1)' : undefined}>
-              {renderPose()}
-            </g>
+        {/* Minimalist flat 2D cartoon silhouette (zero harsh outlines!) */}
+        <g className={miniAnimClass} style={pauseStyle}>
+          <g transform={facingLeft && state !== 'scroll' && state !== 'left_click' && state !== 'right_click' ? 'translate(132 0) scale(-1 1)' : undefined}>
+            {renderPose()}
           </g>
         </g>
 
-        {/* Crisp speed-arc swoosh FX around spinning scroll ball */}
+        {/* Subtle yellow horizontal OIIA orbital speed swoosh FX around the crouched loaf */}
         {state === 'scroll' && (
-          <g
-            ref={bindRig('scrollSwoosh')}
-            fill="none"
-            strokeLinecap="round"
-            opacity={paused ? 0 : 0.72}
-          >
-            <path d="M 32 76 A 34 34 0 0 1 56 43" stroke="#FF7A59" strokeWidth="2.4" />
-            <path d="M 100 76 A 34 34 0 0 1 76 109" stroke="#F5B73B" strokeWidth="2.2" />
+          <g ref={bindRig('scrollSwoosh')} fill="none" strokeLinecap="round" opacity={paused ? 0 : 0.78}>
+            <path d="M 22 94 C 20 104 42 108 66 108 C 90 108 112 104 110 94" stroke="#F4C430" strokeWidth="2.8" />
+            <path d="M 30 82 C 42 76 90 76 102 82" stroke="#111111" strokeWidth="1.5" opacity="0.2" strokeDasharray="10 8" />
+            <path d="M 16 100 L 26 100" stroke="#F4C430" strokeWidth="2" opacity="0.72" />
+            <path d="M 106 98 L 117 98" stroke="#F4C430" strokeWidth="2" opacity="0.72" />
           </g>
         )}
 
-        {/* Concentric sound-wave ring FX radiating around speech bubble on volume */}
-        {state === 'volume' && !paused && (
-          <g fill="none" stroke="#FF7A59" strokeWidth="1.8" strokeLinecap="round">
-            <path d="M 14 14 Q 9 22 14 30" className="anim-sound-wave" />
-            <path d="M 112 14 Q 117 22 112 30" className="anim-sound-wave" />
-          </g>
-        )}
-
-        {/* Sparkle burst FX on middle-click joyful hop */}
-        {state === 'middle_click' && !paused && (
-          <g>
-            <path d="M 28 44 L 30 49 L 35 51 L 30 53 L 28 58 L 26 53 L 21 51 L 26 49 Z" fill="#F5B73B" className="anim-sparkle-1" />
-            <path d="M 104 42 L 106 46 L 110 48 L 106 50 L 104 54 L 102 50 L 98 48 L 102 46 Z" fill="#FF7A59" className="anim-sparkle-2" />
-            <circle cx="40" cy="30" r="2.6" fill="#5BB5A2" className="anim-sparkle-2" />
-            <circle cx="94" cy="30" r="2.2" fill="#F5B73B" className="anim-sparkle-1" />
-          </g>
-        )}
-
-        {/* Playful motion swoosh lines when batting yarn */}
-        {state === 'drag_yarn' && !paused && (
-          <g stroke="#FF7A59" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.65">
-            <path d="M 16 92 Q 20 82 28 80" className="anim-sparkle-1" />
-            <path d="M 108 66 Q 114 72 111 82" stroke="#F5B73B" className="anim-sparkle-2" />
-          </g>
-        )}
-
-        {/* Upright subtle ground tap ripple under tapping paw */}
         {(state === 'left_click' || state === 'right_click') && (
           <ellipse
             cx={state === 'left_click' ? 45 : 87}
@@ -1090,35 +964,46 @@ export function PetSprite({
             rx="11"
             ry="3.6"
             fill="none"
-            stroke="#FF7A59"
-            strokeWidth="1.6"
-            opacity={paused ? 0.45 : 0.7}
+            stroke={accentColor}
+            strokeWidth="1.8"
+            opacity={paused ? 0.5 : 0.85}
             className={paused ? undefined : 'anim-tap-ripple'}
           />
         )}
 
-        {/* Upright non-mirrored state overlays */}
+        {state === 'middle_click' && !paused && (
+          <g>
+            {renderFourPointStar(28, 50, 6.5, '#F4C430', 'anim-sparkle-1')}
+            {renderFourPointStar(104, 48, 6, '#F4C430', 'anim-sparkle-2')}
+          </g>
+        )}
+
+        {state === 'drag_yarn' && !paused && (
+          <g stroke="#F4C430" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.8">
+            <path d="M 18 90 Q 22 80 30 78" className="anim-sparkle-1" />
+            <path d="M 108 66 Q 113 72 110 82" className="anim-sparkle-2" />
+          </g>
+        )}
+
         {state === 'shake_gently' && (
-          <g stroke="#C6B9AB" strokeWidth="2.2" strokeLinecap="round" fill="none" opacity="0.95">
+          <g stroke="#9E9E9E" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.85">
             <path d="M 28 60 Q 23 68 28 76" />
             <path d="M 22 63 Q 18 68 22 73" />
             <path d="M 105 60 Q 110 68 105 76" />
             <path d="M 111 63 Q 115 68 111 73" />
-            <circle cx="38" cy="39" r="2.6" fill="#FF7A59" stroke="none" opacity="0.75" />
-            <circle cx="96" cy="43" r="2.2" fill="#F5B73B" stroke="none" opacity="0.8" />
           </g>
         )}
 
         {state === 'shake_hard' && (
           <g>
-            {renderFourPointStar(44, 41, 8.8, '#F5B73B', 'anim-star-1')}
-            {renderFourPointStar(66, 26, 7.6, '#FF7A59', 'anim-star-2')}
-            {renderFourPointStar(87, 42, 7.2, '#F7CD5B', 'anim-star-3')}
+            {renderFourPointStar(44, 41, 8.8, '#F4C430', 'anim-star-1')}
+            {renderFourPointStar(66, 26, 7.6, '#F5C842', 'anim-star-2')}
+            {renderFourPointStar(87, 42, 7.2, '#F4C430', 'anim-star-3')}
           </g>
         )}
 
         {state === 'rest' && (
-          <g fill="#5C5248" fontWeight="700" fontFamily="Fredoka, sans-serif">
+          <g fill="#555555" fontWeight="700" fontFamily="Fredoka, sans-serif">
             <text x="80" y="70" fontSize="13.5" className={paused ? undefined : 'anim-zzz-1'} opacity={paused ? 0.65 : undefined}>z</text>
             <text x="90" y="57" fontSize="16.5" className={paused ? undefined : 'anim-zzz-2'} opacity={paused ? 0.8 : undefined}>Z</text>
             <text x="100" y="45" fontSize="12" className={paused ? undefined : 'anim-zzz-3'} opacity={paused ? 0.55 : undefined}>z</text>
@@ -1129,10 +1014,7 @@ export function PetSprite({
           <g className={paused ? undefined : 'anim-bubble'}>
             <path
               d="M 30 9 H 96 C 103 9 108 14 108 21.5 C 108 29 103 34 96 34 H 67 L 60 42 L 56 34 H 30 C 23 34 18 29 18 21.5 C 18 14 23 9 30 9 Z"
-              fill="#FFFFFF"
-              stroke="#231E1A"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
+              fill="#111111"
             />
             <text
               x="63"
@@ -1141,11 +1023,17 @@ export function PetSprite({
               fontSize={pet.soundText.length > 5 ? '11.2' : '13'}
               fontWeight="800"
               letterSpacing="0.02em"
-              fill="#FF7A59"
+              fill="#F5C842"
               fontFamily="Fredoka, sans-serif"
             >
               {pet.soundText}
             </text>
+            {!paused && (
+              <g fill="none" stroke="#F4C430" strokeWidth="1.9" strokeLinecap="round">
+                <path d="M 12 14 Q 7 22 12 30" className="anim-sound-wave" />
+                <path d="M 114 14 Q 119 22 114 30" className="anim-sound-wave" />
+              </g>
+            )}
           </g>
         )}
       </svg>

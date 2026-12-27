@@ -109,7 +109,13 @@ export function PetAvatar({ pet, size = 34, className = '' }: PetAvatarProps) {
       )}
 
       {(isDog || isDachshund) && <ellipse cx="24" cy="32" rx="6.8" ry="4.8" fill={p.belly} />}
-      {isOrangeCat && <ellipse cx="24" cy="32" rx="6.2" ry="4" fill={p.belly} opacity={0.9} />}
+      {isOrangeCat && (
+        <>
+          <ellipse cx="24" cy="32" rx="6.2" ry="4" fill={p.belly} opacity={0.9} />
+          <circle cx="15.8" cy="30.2" r="2.5" fill={p.cheek} opacity={0.62} />
+          <circle cx="32.2" cy="30.2" r="2.5" fill={p.cheek} opacity={0.62} />
+        </>
+      )}
       {isHamster && (
         <>
           <ellipse cx="24" cy="32.5" rx="11.5" ry="7" fill={p.belly} />
@@ -126,19 +132,23 @@ export function PetAvatar({ pet, size = 34, className = '' }: PetAvatarProps) {
 
       {isBlackCat ? (
         <>
-          <ellipse cx="18.2" cy="26" rx="3.4" ry="4.6" fill={p.eye} />
-          <ellipse cx="29.8" cy="26" rx="3.4" ry="4.6" fill={p.eye} />
-          <ellipse cx="18.4" cy="26" rx="1.6" ry="3" fill={p.eyePupil} />
-          <ellipse cx="30" cy="26" rx="1.6" ry="3" fill={p.eyePupil} />
-          <circle cx="17.2" cy="24.2" r="0.9" fill="#FFFFFF" opacity={0.9} />
-          <circle cx="28.8" cy="24.2" r="0.9" fill="#FFFFFF" opacity={0.9} />
+          <ellipse cx="18.2" cy="26" rx="3.7" ry="4.9" fill={p.eye} />
+          <ellipse cx="29.8" cy="26" rx="3.7" ry="4.9" fill={p.eye} />
+          <ellipse cx="18.4" cy="26" rx="1.7" ry="3.1" fill={p.eyePupil} />
+          <ellipse cx="30" cy="26" rx="1.7" ry="3.1" fill={p.eyePupil} />
+          <circle cx="17.1" cy="23.9" r="1.05" fill="#FFFFFF" opacity={0.95} />
+          <circle cx="19.4" cy="27.3" r="0.55" fill="#FFFFFF" opacity={0.75} />
+          <circle cx="28.7" cy="23.9" r="1.05" fill="#FFFFFF" opacity={0.95} />
+          <circle cx="31" cy="27.3" r="0.55" fill="#FFFFFF" opacity={0.75} />
         </>
       ) : (
         <>
-          <circle cx="18.2" cy="25.5" r={isPug ? 2.9 : 2.5} fill={p.eye} />
-          <circle cx="29.8" cy="25.5" r={isPug ? 2.9 : 2.5} fill={p.eye} />
-          <circle cx="17.3" cy="24.6" r="0.9" fill="#FFFFFF" opacity={0.9} />
-          <circle cx="28.9" cy="24.6" r="0.9" fill="#FFFFFF" opacity={0.9} />
+          <circle cx="18.2" cy="25.5" r={isPug ? 3.1 : 2.75} fill={p.eye} />
+          <circle cx="29.8" cy="25.5" r={isPug ? 3.1 : 2.75} fill={p.eye} />
+          <circle cx="17.2" cy="24.4" r="1.05" fill="#FFFFFF" opacity={0.95} />
+          <circle cx="19.1" cy="26.5" r="0.5" fill="#FFFFFF" opacity={0.72} />
+          <circle cx="28.8" cy="24.4" r="1.05" fill="#FFFFFF" opacity={0.95} />
+          <circle cx="30.7" cy="26.5" r="0.5" fill="#FFFFFF" opacity={0.72} />
           <ellipse cx="24" cy="30" rx={isDog || isPug || isDachshund ? 2.8 : 2} ry={isDog || isPug || isDachshund ? 2 : 1.5} fill={p.nose} />
           <path d="M 21 32.5 Q 24 35 27 32.5" stroke={isPug ? '#1A1310' : '#4B3730'} strokeWidth="1.2" strokeLinecap="round" fill="none" />
         </>

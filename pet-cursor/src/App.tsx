@@ -14,12 +14,14 @@ import {
 import { SpriteSheetModal } from './components/SpriteSheetModal'
 import { StateDock } from './components/StateDock'
 import { TopBar } from './components/TopBar'
+import { CURSOR_THEMES, DEFAULT_CURSOR_THEME_ID } from './config/cursors'
 import { DEFAULT_PET_ID, PET_MAP } from './config/pets'
 import { DUST_POOL_SIZE, PAW_POOL_SIZE, PET_SIZE, usePetPhysics } from './hooks/usePetPhysics'
 import type { PetId, PetState } from './types/pet'
 
 export function App() {
   const [petId, setPetId] = useState<PetId>(DEFAULT_PET_ID)
+  const [cursorId, setCursorId] = useState<string>(DEFAULT_CURSOR_THEME_ID)
   const [muted, setMuted] = useState(false)
   const [hoverPreviewState, setHoverPreviewState] = useState<PetState | null>(null)
   const [customNotes, setCustomNotes] = useState<Partial<Record<PetId, string>>>({})
@@ -34,6 +36,10 @@ export function App() {
   const toastTimerRef = useRef<number | null>(null)
 
   const activePet = useMemo(() => PET_MAP[petId], [petId])
+  const activeCursor = useMemo(
+    () => CURSOR_THEMES.find((c) => c.id === cursorId) ?? CURSOR_THEMES[0],
+    [cursorId],
+  )
   const anyModalOpen = atlasOpen || guideOpen || noteOpen
   const currentNoteText = customNotes[petId] ?? activePet.noteBody
 
@@ -150,7 +156,9 @@ export function App() {
       <TopBar
         activePet={activePet}
         activeState={displayedState}
+        activeCursor={activeCursor}
         muted={muted}
+        onSelectCursor={setCursorId}
         onToggleMute={handleToggleMute}
         onOpenAtlas={() => setAtlasOpen(true)}
         onOpenGuide={() => setGuideOpen(true)}
@@ -219,7 +227,7 @@ export function App() {
             style={{ left: h.x - 9, top: h.y - 9 }}
             aria-hidden="true"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#FF7A59" stroke="#FFFFFF" strokeWidth="2">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#F4C430">
               <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
             </svg>
           </span>
@@ -290,23 +298,21 @@ export function App() {
           />
         </div>
 
-        {/* Active Companion Pet + Floor-Locked Contact Shadow (zero drift!) */}
+        {/* Active Flat 2D Pet Silhouette + Soft Blurred Elliptical Floor Shadow */}
         <div
           ref={physics.petWrapperRef}
           className="pointer-events-none absolute left-0 top-0 will-change-transform"
           style={{ width: PET_SIZE, height: PET_SIZE }}
         >
-          {/* Mathematically locked right beneath pet's paws */}
           <div
             ref={physics.shadowRef}
-            className="pointer-events-none absolute bottom-[22px] left-1/2 h-[14px] w-[72px] rounded-full bg-[#2E2218] will-change-transform"
+            className="pointer-events-none absolute bottom-[22px] left-1/2 h-[14px] w-[76px] rounded-full bg-[#111111] will-change-transform"
             style={{
               transform: 'translate3d(-50%, 0, 0)',
               opacity: 0.16,
-              filter: 'blur(3.5px)',
+              filter: 'blur(6px)',
             }}
           />
-
           <div
             ref={physics.petSpriteScaleRef}
             className="relative h-full w-full will-change-transform"
@@ -315,12 +321,15 @@ export function App() {
             <PetSprite
               pet={activePet}
               state={displayedState}
+              movePose={physics.movePose}
+              frameIndex={physics.frameIndex}
               size={PET_SIZE}
               facingLeft={physics.facingLeft}
               animKey={hoverPreviewState ? undefined : physics.animKey}
               rigRef={physics.rigRef}
               proceduralRig
               hideGroundShadow
+              accentColor={activeCursor.color}
               showRestCushion={displayedState === 'rest'}
             />
           </div>
@@ -335,13 +344,16 @@ export function App() {
         onHoverState={setHoverPreviewState}
       />
 
-      {/* Custom Tactile Desk-Mat Cursor */}
-      <CustomCursor disabled={anyModalOpen} mode={cursorMode} />
+      {/* Custom Tactile Desk-Mat Cursor / Laser Pointer */}
+      <CustomCursor disabled={anyModalOpen} mode={cursorMode} theme={activeCursor} />
 
       {/* Modals */}
       <SpriteSheetModal
         open={atlasOpen}
         pet={activePet}
+        muted={muted}
+        onSelectPet={handleSelectPet}
+        onToggleMute={handleToggleMute}
         onClose={() => setAtlasOpen(false)}
         onTestState={handleSelectDockState}
       />

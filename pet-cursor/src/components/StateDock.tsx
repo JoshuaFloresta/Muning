@@ -73,10 +73,10 @@ export function StateDock({
         aria-label="Pet animation states"
         className="glass-pill dock-scroll pointer-events-auto relative flex max-w-full items-center gap-1 overflow-x-auto rounded-[28px] p-1.5 sm:gap-1.5 sm:p-2"
       >
-        {/* Sliding active selector pill */}
+        {/* Sliding active selector pill (#F4C430 yellow accent) */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-[20px] bg-[#FFF0E6] ring-1 ring-[#FF7A59]/35 shadow-[0_3px_12px_rgba(255,122,89,0.18)] sm:top-2 sm:bottom-2"
+          className="pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-[20px] bg-[#F4C430]/20 ring-1 ring-[#F4C430]/65 shadow-[0_3px_12px_rgba(244,196,48,0.18)] sm:top-2 sm:bottom-2"
           style={{
             width: pill.width,
             transform: `translate3d(${pill.left}px, 0, 0)`,
@@ -112,7 +112,6 @@ export function StateDock({
                   pet={activePet}
                   state={stateCfg.id}
                   size={54}
-                  outlineRadius={2.2}
                   showRestCushion={stateCfg.id === 'rest'}
                   paused={!isActive}
                 />

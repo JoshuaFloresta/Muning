@@ -29,10 +29,10 @@ export function PetTray({ activePet, onSelectPet }: PetTrayProps) {
               onClick={() => onSelectPet(pet.id)}
               aria-label={`Switch companion to ${pet.name}`}
               aria-pressed={isActive}
-              className={`group relative flex h-10.5 w-10.5 cursor-pointer items-center justify-center rounded-full transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A59] ${
+              className={`group relative flex h-10.5 w-10.5 cursor-pointer items-center justify-center rounded-full transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4C430] ${
                 isActive
-                  ? 'anim-switch-pop bg-[#FFF1E6] ring-[2.5px] ring-[#FF7A59] shadow-[0_3px_10px_rgba(255,122,89,0.28)]'
-                  : 'hover:bg-[#231E1A]/[0.05] hover:scale-105'
+                  ? 'anim-switch-pop bg-[#F4C430]/18 ring-[2.5px] ring-[#F4C430] shadow-[0_3px_10px_rgba(244,196,48,0.26)]'
+                  : 'hover:bg-[#111111]/[0.05] hover:scale-105'
               }`}
             >
               <PetAvatar pet={pet} size={31} />
@@ -61,8 +61,8 @@ export function PetTray({ activePet, onSelectPet }: PetTrayProps) {
               aria-pressed={isActive}
               className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all duration-150 ${
                 isActive
-                  ? 'bg-[#FFF1E6] ring-2 ring-[#FF7A59]'
-                  : 'hover:bg-[#231E1A]/[0.05]'
+                  ? 'bg-[#F4C430]/20 ring-2 ring-[#F4C430]'
+                  : 'hover:bg-[#111111]/[0.05]'
               }`}
             >
               <PetAvatar pet={pet} size={27} />

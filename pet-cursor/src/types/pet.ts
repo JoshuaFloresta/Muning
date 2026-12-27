@@ -30,6 +30,17 @@ export type PetState =
   | 'shake_hard'
   | 'rest'
 
+/** Sub-poses cycled frame-by-frame inside the `move` state (includes rear/back views!) */
+export type MovePose = 'idle' | 'walk' | 'trot' | 'turn' | 'leap' | 'back' | 'backDiag'
+
+export interface CursorTheme {
+  id: string
+  label: string
+  color: string
+  glow: string
+  isLaser?: boolean
+}
+
 export const STATE_PRIORITY: Record<PetState, number> = {
   rest: 1,
   move: 1,
@@ -106,11 +117,14 @@ export interface StateConfig {
 }
 
 /**
- * Imperative SVG rig handles mutated via native SVG `transform` attributes
- * (explicit viewBox pivot coords = zero origin drift across all browsers!).
+ * Full hierarchical 2D skeletal rig handles mutated at 60 FPS inside usePetPhysics
+ * via native SVG `transform` attributes (spine -> neckHead -> ears, 2-bone tail, 4-leg gait!).
  */
 export interface PetRigRefs {
+  spine: SVGGElement | null
+  neckHead: SVGGElement | null
   tail: SVGGElement | null
+  tailTip: SVGGElement | null
   leftEar: SVGGElement | null
   rightEar: SVGGElement | null
   leftPupil: SVGGElement | null
@@ -121,6 +135,11 @@ export interface PetRigRefs {
   backPawL: SVGGElement | null
   backPawR: SVGGElement | null
   scrollBall: SVGGElement | null
+  scrollBody: SVGGElement | null
+  scrollHead: SVGGElement | null
+  scrollEarL: SVGGElement | null
+  scrollEarR: SVGGElement | null
+  scrollTail: SVGGElement | null
   scrollEars: SVGGElement | null
   scrollFace: SVGGElement | null
   scrollBackBand: SVGGElement | null

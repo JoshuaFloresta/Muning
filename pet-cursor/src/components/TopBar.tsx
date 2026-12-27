@@ -1,12 +1,15 @@
 import { Cookie, HelpCircle, LayoutGrid, RotateCcw, Volume2, VolumeX } from 'lucide-react'
+import { CURSOR_THEMES } from '../config/cursors'
 import { STATE_MAP } from '../config/states'
-import type { PetConfig, PetState } from '../types/pet'
+import type { CursorTheme, PetConfig, PetState } from '../types/pet'
 import { PetAvatar } from './sprites/PetAvatar'
 
 interface TopBarProps {
   activePet: PetConfig
   activeState: PetState
+  activeCursor: CursorTheme
   muted: boolean
+  onSelectCursor: (id: string) => void
   onToggleMute: () => void
   onOpenAtlas: () => void
   onOpenGuide: () => void
@@ -22,7 +25,9 @@ interface TopBarProps {
 export function TopBar({
   activePet,
   activeState,
+  activeCursor,
   muted,
+  onSelectCursor,
   onToggleMute,
   onOpenAtlas,
   onOpenGuide,
@@ -35,14 +40,14 @@ export function TopBar({
     <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 select-none">
       {/* Left Floating Brand & Live Mood Pill */}
       <div className="glass-pill pointer-events-auto flex items-center gap-3 rounded-full py-1.5 pl-2 pr-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FFF3E6] ring-1 ring-[#FF7A59]/25">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4C430]/18 ring-1 ring-[#F4C430]/50">
           <PetAvatar pet={activePet} size={30} />
         </div>
         <div className="flex items-center gap-2.5">
-          <span className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#231E1A] leading-none">
+          <span className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#111111] leading-none">
             Pawsy
           </span>
-          <span className="hidden h-4 w-px bg-[#231E1A]/10 sm:block" />
+          <span className="hidden h-4 w-px bg-[#111111]/10 sm:block" />
           <span className="hidden items-center gap-1.5 rounded-full bg-[#231E1A]/[0.045] px-2.5 py-1 text-[11.5px] font-semibold text-[#5C5248] sm:inline-flex">
             <span
               className="h-2 w-2 rounded-full transition-colors duration-200"
@@ -61,20 +66,48 @@ export function TopBar({
           type="button"
           onClick={onTossTreat}
           title="Toss a treat (T)"
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FF7A59] px-3.5 py-2 text-[13px] font-semibold text-white shadow-[0_3px_10px_rgba(255,122,89,0.28)] transition-all duration-150 hover:bg-[#F36947] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#231E1A] focus-visible:ring-offset-2"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#F4C430] px-3.5 py-2 text-[13px] font-bold text-[#111111] shadow-[0_3px_10px_rgba(244,196,48,0.28)] transition-all duration-150 hover:bg-[#E7B622] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2"
         >
           <Cookie className="h-3.5 w-3.5" strokeWidth={2.4} />
           <span className="hidden sm:inline">Toss treat</span>
         </button>
 
+        {/* Cursor / Laser pointer color swatches */}
+        <div
+          role="group"
+          aria-label="Choose cursor or laser pointer color"
+          className="hidden items-center gap-1 rounded-full bg-[#111111]/[0.04] px-2 py-1.5 sm:flex"
+        >
+          {CURSOR_THEMES.map((th) => {
+            const selected = th.id === activeCursor.id
+            return (
+              <button
+                key={th.id}
+                type="button"
+                onClick={() => onSelectCursor(th.id)}
+                title={th.label}
+                aria-label={th.label}
+                aria-pressed={selected}
+                className={`relative h-4 w-4 cursor-pointer rounded-full transition-transform duration-150 hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] ${
+                  selected ? 'scale-115 ring-2 ring-[#111111]/75 ring-offset-1 ring-offset-white' : ''
+                }`}
+                style={{
+                  backgroundColor: th.color,
+                  boxShadow: th.isLaser && selected ? `0 0 8px ${th.glow}` : undefined,
+                }}
+              />
+            )
+          })}
+        </div>
+
         <button
           type="button"
           onClick={onOpenAtlas}
-          title="Open 11-state Animation Atlas"
+          title="Open 17-clip Sprite Sheet Studio"
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold text-[#4E443B] transition-colors hover:bg-[#231E1A]/[0.05] hover:text-[#231E1A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A59]"
         >
           <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2.2} />
-          <span className="hidden md:inline">Atlas</span>
+          <span className="hidden md:inline">Sprite sheet</span>
         </button>
 
         <button

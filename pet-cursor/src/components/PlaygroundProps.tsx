@@ -19,17 +19,15 @@ export function YarnStringOverlay({ stringRef, outlineRef }: YarnStringOverlayPr
         ref={outlineRef}
         d=""
         fill="none"
-        stroke="#FFFFFF"
-        strokeWidth="8.5"
-        strokeLinecap="round"
-        style={{ filter: 'drop-shadow(0 3px 6px rgba(48,34,18,0.09))' }}
+        stroke="transparent"
+        strokeWidth="0"
       />
       <path
         ref={stringRef}
         d=""
         fill="none"
-        stroke="#E96D50"
-        strokeWidth="3.3"
+        stroke="#F4C430"
+        strokeWidth="3.2"
         strokeLinecap="round"
       />
     </svg>
@@ -55,7 +53,7 @@ export function YarnBallProp({ wheelRef, dragging, onPointerDown }: YarnBallProp
       title="Drag me!"
       onPointerDown={onPointerDown}
       onContextMenu={(e) => e.preventDefault()}
-      className={`select-none touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A59] focus-visible:ring-offset-4 ${
+      className={`select-none touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4C430] focus-visible:ring-offset-4 ${
         dragging ? 'cursor-none scale-105' : 'cursor-none hover:scale-105'
       } transition-transform duration-150`}
       style={{ width: 64, height: 64 }}
@@ -65,20 +63,19 @@ export function YarnBallProp({ wheelRef, dragging, onPointerDown }: YarnBallProp
         className="w-full h-full overflow-visible"
         style={{
           filter: dragging
-            ? 'drop-shadow(0 14px 20px rgba(48,34,18,0.16)) drop-shadow(0 4px 6px rgba(48,34,18,0.08))'
-            : 'drop-shadow(0 7px 14px rgba(48,34,18,0.11)) drop-shadow(0 2px 4px rgba(48,34,18,0.06))',
+            ? 'drop-shadow(0 12px 18px rgba(17,17,17,0.14))'
+            : 'drop-shadow(0 6px 12px rgba(17,17,17,0.09))',
         }}
       >
-        <circle cx="32" cy="32" r="26.5" fill="#FFFFFF" />
         <g ref={wheelRef} data-pivot="32 32">
-          <circle cx="32" cy="32" r="22.5" fill="#F07A5B" />
-          <circle cx="25" cy="24" r="13.5" fill="#FFA185" opacity="0.48" />
+          <circle cx="32" cy="32" r="23" fill="#F4C430" />
+          <circle cx="25" cy="24" r="13.5" fill="#FBE07A" opacity="0.45" />
           <path
-            d="M 12 40 A 22.5 22.5 0 0 0 52 39 A 26 16 0 0 1 12 40 Z"
-            fill="#C75237"
-            opacity="0.34"
+            d="M 12 40 A 23 23 0 0 0 52 39 A 26 16 0 0 1 12 40 Z"
+            fill="#C99912"
+            opacity="0.32"
           />
-          <g stroke="#A63F29" strokeWidth="1.35" fill="none" strokeLinecap="round" opacity="0.65">
+          <g stroke="#B88B14" strokeWidth="1.35" fill="none" strokeLinecap="round" opacity="0.62">
             <path d="M 13 21 C 22 29, 40 33, 53 25" />
             <path d="M 10 30 C 22 38, 40 40, 54 32" />
             <path d="M 15 40 C 25 45, 38 46, 50 41" />
@@ -87,7 +84,7 @@ export function YarnBallProp({ wheelRef, dragging, onPointerDown }: YarnBallProp
             <path d="M 37 11 C 27 21, 19 34, 22 52" />
             <path d="M 24 13 C 15 23, 13 35, 18 47" />
           </g>
-          <g stroke="#FFD4C4" strokeWidth="1.15" fill="none" strokeLinecap="round" opacity="0.72">
+          <g stroke="#FFF1B8" strokeWidth="1.15" fill="none" strokeLinecap="round" opacity="0.72">
             <path d="M 14 24 C 23 31, 39 34, 51 27" />
             <path d="M 20 16 C 31 20, 42 29, 46 42" />
             <path d="M 35 13 C 27 21, 21 32, 22 45" />
