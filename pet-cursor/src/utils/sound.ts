@@ -7,15 +7,40 @@ import type { PetConfig } from '../types/pet'
  */
 class PetSoundEngine {
   private ctx: AudioContext | null = null
+  private masterGain: GainNode | null = null
+  private volume = 0.8
   private muted = false
   private sleepTimerId: number | null = null
   private sleeping = false
 
+  setVolume(next: number) {
+    this.volume = Math.max(0, Math.min(1, next))
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.015)
+    }
+  }
+
+  getVolume(): number {
+    return this.volume
+  }
+
   setMuted(muted: boolean) {
     this.muted = muted
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : this.volume, this.ctx.currentTime, 0.015)
+    }
     if (muted) {
       this.stopSleepLoop()
     }
+  }
+
+  private getOutput(ctx: AudioContext): AudioNode {
+    if (!this.masterGain) {
+      this.masterGain = ctx.createGain()
+      this.masterGain.gain.value = this.muted ? 0 : this.volume
+      this.masterGain.connect(ctx.destination)
+    }
+    return this.masterGain
   }
 
   get isMuted(): boolean {
@@ -99,7 +124,7 @@ class PetSoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
 
         mod.connect(modGain).connect(gain.gain)
-        carrier.connect(filter).connect(gain).connect(ctx.destination)
+        carrier.connect(filter).connect(gain).connect(this.getOutput(ctx))
         carrier.start(t)
         mod.start(t)
         carrier.stop(t + dur + 0.05)
@@ -118,7 +143,7 @@ class PetSoundEngine {
       gain.gain.setValueAtTime(0.0001, now)
       gain.gain.exponentialRampToValueAtTime(0.018, now + 0.05)
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28)
-      osc.connect(gain).connect(ctx.destination)
+      osc.connect(gain).connect(this.getOutput(ctx))
       osc.start(now)
       osc.stop(now + 0.3)
       return
@@ -141,7 +166,7 @@ class PetSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.032, now + 0.25)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.82)
 
-    noise.connect(filter).connect(gain).connect(ctx.destination)
+    noise.connect(filter).connect(gain).connect(this.getOutput(ctx))
     noise.start(now)
     noise.stop(now + 0.85)
   }
@@ -160,7 +185,7 @@ class PetSoundEngine {
     gain.gain.setValueAtTime(0.0001, now)
     gain.gain.exponentialRampToValueAtTime(0.045, now + 0.03)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19)
-    osc.connect(gain).connect(ctx.destination)
+    osc.connect(gain).connect(this.getOutput(ctx))
     osc.start(now)
     osc.stop(now + 0.21)
   }
@@ -192,7 +217,7 @@ class PetSoundEngine {
       gain.gain.setValueAtTime(0.0001, t)
       gain.gain.exponentialRampToValueAtTime(0.05, t + 0.012)
       gain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-      osc.connect(filter).connect(gain).connect(ctx.destination)
+      osc.connect(filter).connect(gain).connect(this.getOutput(ctx))
       osc.start(t)
       osc.stop(t + dur + 0.02)
     }
@@ -215,7 +240,7 @@ class PetSoundEngine {
       gain.gain.setValueAtTime(0.0001, t)
       gain.gain.exponentialRampToValueAtTime(0.06, t + 0.015)
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16)
-      osc.connect(gain).connect(ctx.destination)
+      osc.connect(gain).connect(this.getOutput(ctx))
       osc.start(t)
       osc.stop(t + 0.18)
     }
@@ -261,7 +286,7 @@ class PetSoundEngine {
     gain.gain.exponentialRampToValueAtTime(kind === 'bright' ? 0.058 : 0.032, now + 0.009)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075)
 
-    osc.connect(gain).connect(ctx.destination)
+    osc.connect(gain).connect(this.getOutput(ctx))
     osc.start(now)
     osc.stop(now + 0.085)
   }
@@ -287,7 +312,7 @@ class PetSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56)
 
     lfo.connect(lfoGain).connect(gain.gain)
-    osc.connect(gain).connect(ctx.destination)
+    osc.connect(gain).connect(this.getOutput(ctx))
     osc.start(now)
     lfo.start(now)
     osc.stop(now + 0.58)
@@ -317,7 +342,7 @@ class PetSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.075, now + 0.03)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48)
 
-    osc.connect(gain).connect(ctx.destination)
+    osc.connect(gain).connect(this.getOutput(ctx))
     osc.start(now)
     lfo.start(now)
     osc.stop(now + 0.5)
@@ -353,7 +378,7 @@ class PetSoundEngine {
 
     osc.connect(filter)
     harmonic.connect(hGain).connect(filter)
-    filter.connect(gain).connect(ctx.destination)
+    filter.connect(gain).connect(this.getOutput(ctx))
     osc.start(now)
     harmonic.start(now)
     osc.stop(now + 0.48)
@@ -375,7 +400,7 @@ class PetSoundEngine {
       gain.gain.setValueAtTime(0.0001, start)
       gain.gain.exponentialRampToValueAtTime(0.11, start + 0.016)
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.12)
-      osc.connect(filter).connect(gain).connect(ctx.destination)
+      osc.connect(filter).connect(gain).connect(this.getOutput(ctx))
       osc.start(start)
       osc.stop(start + 0.13)
     }
@@ -395,7 +420,7 @@ class PetSoundEngine {
     gain.gain.setValueAtTime(0.0001, now)
     gain.gain.exponentialRampToValueAtTime(0.125, now + 0.02)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16)
-    osc.connect(filter).connect(gain).connect(ctx.destination)
+    osc.connect(filter).connect(gain).connect(this.getOutput(ctx))
     osc.start(now)
     osc.stop(now + 0.18)
   }
@@ -412,7 +437,7 @@ class PetSoundEngine {
       gain.gain.setValueAtTime(0.0001, start)
       gain.gain.exponentialRampToValueAtTime(0.072, start + 0.015)
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.095)
-      osc.connect(gain).connect(ctx.destination)
+      osc.connect(gain).connect(this.getOutput(ctx))
       osc.start(start)
       osc.stop(start + 0.1)
     }
@@ -427,7 +452,7 @@ class PetSoundEngine {
     gain.gain.setValueAtTime(0.0001, now)
     gain.gain.exponentialRampToValueAtTime(0.18, now + 0.012)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16)
-    osc.connect(gain).connect(ctx.destination)
+    osc.connect(gain).connect(this.getOutput(ctx))
     osc.start(now)
     osc.stop(now + 0.18)
 
@@ -439,7 +464,7 @@ class PetSoundEngine {
     cGain.gain.setValueAtTime(0.0001, now + 0.1)
     cGain.gain.exponentialRampToValueAtTime(0.045, now + 0.12)
     cGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.21)
-    chirp.connect(cGain).connect(ctx.destination)
+    chirp.connect(cGain).connect(this.getOutput(ctx))
     chirp.start(now + 0.1)
     chirp.stop(now + 0.22)
   }

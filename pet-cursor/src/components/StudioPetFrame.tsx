@@ -649,8 +649,14 @@ export function StudioPetFrame({
     if (pet.species === 'cat') {
       const mx = (basePt.x + tipPt.x) * 0.5
       const dirX = tipPt.x - basePt.x
-      const perp = Math.abs(dirX) < 3 ? 6 : 5.5
-      return <path d={`M ${basePt.x - perp} ${basePt.y + 4} L ${tipPt.x} ${tipPt.y} L ${basePt.x + perp} ${basePt.y + 4} Z`} fill={p.earOuter} key={`e-${side}-${mx}`} />
+      const perp = Math.abs(dirX) < 3 ? 6.2 : 5.6
+      return (
+        <path
+          d={`M ${basePt.x - perp} ${basePt.y + 4.5} C ${basePt.x - perp * 1.05} ${basePt.y - 3} ${tipPt.x - 2} ${tipPt.y + 1.5} ${tipPt.x} ${tipPt.y} C ${tipPt.x + 2} ${tipPt.y + 1.5} ${basePt.x + perp * 1.05} ${basePt.y - 3} ${basePt.x + perp} ${basePt.y + 4.5} Z`}
+          fill={p.earOuter}
+          key={`e-${side}-${mx}`}
+        />
+      )
     }
     if (isRabbit) {
       const mx = (basePt.x + tipPt.x) * 0.5
@@ -842,7 +848,18 @@ export function StudioPetFrame({
       )}
 
       {!isBlackCat && (
-        <ellipse cx="0" cy="3.5" rx={isDogLike || isPug || isDachshund ? 3 : 2.1} ry={isDogLike || isPug || isDachshund ? 2 : 1.5} fill={p.nose} />
+        <g>
+          <ellipse cx="0" cy="3.5" rx={isDogLike || isPug || isDachshund ? 3.1 : 2.2} ry={isDogLike || isPug || isDachshund ? 2.05 : 1.55} fill={p.nose} />
+          <circle cx="-0.75" cy="2.8" r="0.6" fill="#FFFFFF" opacity={0.55} />
+        </g>
+      )}
+      {pet.species === 'cat' && (
+        <g stroke={isBlackCat ? '#383838' : '#FFFFFF'} strokeWidth="1.05" strokeLinecap="round" opacity={isBlackCat ? 0.55 : 0.65}>
+          <line x1="-14" y1="1.8" x2="-21" y2="0.6" />
+          <line x1="-13.6" y1="4.2" x2="-20.5" y2="5" />
+          <line x1="14" y1="1.8" x2="21" y2="0.6" />
+          <line x1="13.6" y1="4.2" x2="20.5" y2="5" />
+        </g>
       )}
       {pose.expression === 'open' ? (
         <g>
@@ -960,6 +977,7 @@ export function StudioPetFrame({
           {renderEarShape(earLBase, earLTip, -1)}
           {renderEarShape(earRBase, earRTip, 1)}
           <ellipse cx={headCenter.x} cy={headCenter.y} rx={headRx} ry={headRy} fill={p.body} />
+          <ellipse cx={headCenter.x - 3} cy={headCenter.y - 10} rx="9" ry="3.6" fill={isBlackCat ? '#343434' : '#FFFFFF'} opacity={isBlackCat ? 0.36 : 0.16} />
           {renderFaceFeatures()}
 
           {/* Forehead loading spinner */}

@@ -10,8 +10,8 @@ export const FILE_H = 92
 export const DUST_POOL_SIZE = 8
 export const PAW_POOL_SIZE = 8
 
-const SPRING_STIFFNESS = 0.095
-const SPRING_DAMPING = 0.8
+const SPRING_STIFFNESS = 0.075
+const SPRING_DAMPING = 0.81
 const CHASE_STOP_DIST = 50
 const SHAKE_WINDOW_MS = 350
 
@@ -19,7 +19,15 @@ function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v))
 }
 
-function getSafeArenaBounds(vw: number, vh: number) {
+function getSafeArenaBounds(vw: number, vh: number, overlayMode = false) {
+  if (overlayMode) {
+    return {
+      minX: 48,
+      maxX: vw - 48,
+      minY: 56,
+      maxY: vh - 56,
+    }
+  }
   const isWide = vw >= 900
   return {
     minX: isWide ? 138 : 74,
@@ -96,6 +104,7 @@ interface UsePetPhysicsOptions {
   activePet: PetConfig
   muted: boolean
   pausedByModal: boolean
+  overlayMode?: boolean
 }
 
 export interface PetPhysicsAPI {
@@ -104,6 +113,8 @@ export interface PetPhysicsAPI {
   frameIndex: number
   facingLeft: boolean
   animKey: number
+  scrollDizzy: boolean
+  sleepTapCount: number
   draggingTarget: 'yarn' | 'file' | null
   treat: TreatSpot | null
   hearts: HeartBurst[]
@@ -120,7 +131,8 @@ export interface PetPhysicsAPI {
   dustRefs: React.MutableRefObject<(HTMLSpanElement | null)[]>
   pawRefs: React.MutableRefObject<(HTMLSpanElement | null)[]>
   triggerCanvasClick: (button: 'left' | 'right' | 'middle') => void
-  previewState: (state: PetState, lock?: boolean) => void
+  tapSleepingPet: () => void
+  previewState: (state: PetState, lock?: boolean, playSound?: boolean) => void
   triggerPetSwitchGreeting: (nextPet: PetConfig) => void
   tossTreat: () => void
   resetProps: () => void
@@ -158,12 +170,15 @@ export function usePetPhysics({
   activePet,
   muted,
   pausedByModal,
+  overlayMode = false,
 }: UsePetPhysicsOptions): PetPhysicsAPI {
   const [petState, setPetState] = useState<PetState>('move')
   const [movePose, setMovePose] = useState<MovePose>('idle')
   const [frameIndex, setFrameIndex] = useState(0)
   const [facingLeft, setFacingLeft] = useState(false)
   const [animKey, setAnimKey] = useState(0)
+  const [scrollDizzy, setScrollDizzy] = useState(false)
+  const [sleepTapCount, setSleepTapCount] = useState(0)
   const [draggingTarget, setDraggingTarget] = useState<'yarn' | 'file' | null>(null)
   const [treat, setTreat] = useState<TreatSpot | null>(null)
   const [hearts, setHearts] = useState<HeartBurst[]>([])
@@ -184,9 +199,11 @@ export function usePetPhysics({
   const petRef = useRef(activePet)
   const mutedRef = useRef(muted)
   const modalPausedRef = useRef(pausedByModal)
+  const overlayModeRef = useRef(overlayMode)
   const treatRef = useRef<TreatSpot | null>(null)
   const stateRef = useRef<PetState>('move')
   const lastRollWhooshAtRef = useRef(0)
+  const sleepTapResetTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     petRef.current = activePet
@@ -201,11 +218,15 @@ export function usePetPhysics({
   useEffect(() => {
     return () => {
       petSound.stopSleepLoop()
+      if (sleepTapResetTimerRef.current !== null) window.clearTimeout(sleepTapResetTimerRef.current)
     }
   }, [])
   useEffect(() => {
     modalPausedRef.current = pausedByModal
   }, [pausedByModal])
+  useEffect(() => {
+    overlayModeRef.current = overlayMode
+  }, [overlayMode])
 
   // FSM & animation refs
   const movePoseRef = useRef<MovePose>('idle')
@@ -232,7 +253,20 @@ export function usePetPhysics({
   const rollAngleRef = useRef(0)
   const rollVelRef = useRef(0)
   const lastScrollAtRef = useRef(0)
+  const scrollDizzyUntilRef = useRef(0)
+  const chaseActiveUntilRef = useRef(0)
+  const chaseAlertUntilRef = useRef(0)
+  const lastChaseAlertAtRef = useRef(-Infinity)
+  const petRubRef = useRef({ strokeDist: 0, lastSign: 0, rev: 0, lastAt: 0 })
+  const pettingPurrAtRef = useRef(0)
+  const pettingHeartAtRef = useRef(0)
+  const farChaseDelayUntilRef = useRef(0)
+  const farChaseActiveRef = useRef(false)
+  const farChasePhaseRef = useRef(0)
+  const farChaseBounceDustRef = useRef(false)
+  const farChaseReadyRef = useRef(true)
   const wakeStretchUntilRef = useRef(0)
+  const sleepWakeTapsRef = useRef({ count: 0, lastAt: 0 })
   const pawTapDustSpawnedRef = useRef(false)
   const statePopRef = useRef(0)
 
@@ -358,8 +392,18 @@ export function usePetPhysics({
         statePopRef.current = 1
         // Cozy sleeping purr / snore SFX lifecycle!
         if (next === 'rest') {
+          velRef.current = { vx: 0, vy: 0 }
+          farChaseActiveRef.current = false
+          sleepWakeTapsRef.current = { count: 0, lastAt: 0 }
+          setSleepTapCount(0)
           petSound.startSleepLoop(petRef.current.soundType)
         } else if (current === 'rest') {
+          sleepWakeTapsRef.current = { count: 0, lastAt: 0 }
+          setSleepTapCount(0)
+          if (sleepTapResetTimerRef.current !== null) {
+            window.clearTimeout(sleepTapResetTimerRef.current)
+            sleepTapResetTimerRef.current = null
+          }
           petSound.stopSleepLoop()
           if (!force) petSound.playWakeChirp(petRef.current.soundType)
         }
@@ -367,6 +411,8 @@ export function usePetPhysics({
         if (current === 'scroll' && next !== 'scroll') {
           rollAngleRef.current = 0
           rollVelRef.current = 0
+          scrollDizzyUntilRef.current = 0
+          setScrollDizzy(false)
           rotateAround(rigRef.current.scrollBall, 0)
         }
         triggerCountRef.current += 1
@@ -379,7 +425,7 @@ export function usePetPhysics({
   )
 
   const previewState = useCallback(
-    (state: PetState, lock = true) => {
+    (state: PetState, lock = true, playSound = true) => {
       const now = performance.now()
       lastActivityAtRef.current = now
       const cfg = STATE_MAP[state]
@@ -395,8 +441,9 @@ export function usePetPhysics({
                 : Math.max(cfg.durationMs ?? 1600, 1200)
         : 0
       previewLockedUntilRef.current = now + lockDur
-      applyState(state, now, true, state === 'rest' ? null : lockDur || null)
+      applyState(state, now, true, state === 'rest' ? null : (lock ? lockDur : 780) || null)
 
+      if (!playSound) return
       if (state === 'volume') {
         petSound.playVoice(petRef.current.soundType)
       } else if (state === 'shake_gently') {
@@ -410,6 +457,8 @@ export function usePetPhysics({
         rollAngleRef.current = 0
         rollVelRef.current = 46
         lastScrollAtRef.current = now
+        scrollDizzyUntilRef.current = 0
+        setScrollDizzy(false)
         petSound.playRollWhoosh()
       } else if (state === 'middle_click') {
         petSound.playTap('bright')
@@ -474,6 +523,8 @@ export function usePetPhysics({
 
   const triggerCanvasClick = useCallback(
     (button: 'left' | 'right' | 'middle') => {
+      // Sleeping pet ignores clicks on empty space — you must tap the pet twice to wake it!
+      if (stateRef.current === 'rest') return
       const now = performance.now()
       lastActivityAtRef.current = now
       previewLockedUntilRef.current = 0
@@ -505,6 +556,45 @@ export function usePetPhysics({
     },
     [applyState, spawnDust, spawnHeart],
   )
+
+  const tapSleepingPet = useCallback(() => {
+    if (stateRef.current !== 'rest') return
+    const now = performance.now()
+    const taps = sleepWakeTapsRef.current
+    if (now - taps.lastAt > 1400) {
+      taps.count = 1
+    } else {
+      taps.count += 1
+    }
+    taps.lastAt = now
+
+    if (sleepTapResetTimerRef.current !== null) {
+      window.clearTimeout(sleepTapResetTimerRef.current)
+      sleepTapResetTimerRef.current = null
+    }
+
+    if (taps.count >= 2) {
+      taps.count = 0
+      setSleepTapCount(0)
+      lastActivityAtRef.current = now
+      previewLockedUntilRef.current = 0
+      wakeStretchUntilRef.current = now + 380
+      squashRef.current = { sx: 1.12, sy: 0.88 }
+      spawnHeart(posRef.current.x, posRef.current.y - 42)
+      spawnDust(posRef.current.x, posRef.current.y + 42, 3, 0.9)
+      applyState('move', now, true, null)
+      petSound.playWakeChirp(petRef.current.soundType)
+    } else {
+      setSleepTapCount(1)
+      squashRef.current = { sx: 1.09, sy: 0.91 }
+      petSound.playTap('soft')
+      sleepTapResetTimerRef.current = window.setTimeout(() => {
+        sleepWakeTapsRef.current.count = 0
+        setSleepTapCount(0)
+        sleepTapResetTimerRef.current = null
+      }, 1400)
+    }
+  }, [applyState, spawnDust, spawnHeart])
 
   const startDragYarn = useCallback(
     (clientX: number, clientY: number) => {
@@ -539,7 +629,7 @@ export function usePetPhysics({
     const init = () => {
       const vw = window.innerWidth
       const vh = window.innerHeight
-      const bounds = getSafeArenaBounds(vw, vh)
+      const bounds = getSafeArenaBounds(vw, vh, overlayModeRef.current)
       const startX = (bounds.minX + bounds.maxX) * 0.48
       const startY = (bounds.minY + bounds.maxY) * 0.48
       posRef.current = { x: startX, y: startY }
@@ -569,7 +659,7 @@ export function usePetPhysics({
     const onResize = () => {
       const vw = window.innerWidth
       const vh = window.innerHeight
-      const bounds = getSafeArenaBounds(vw, vh)
+      const bounds = getSafeArenaBounds(vw, vh, overlayModeRef.current)
       yarnRef.current.floorY = clamp(yarnRef.current.floorY, bounds.minY + 60, bounds.maxY)
       yarnRef.current.x = clamp(yarnRef.current.x, bounds.minX, bounds.maxX)
       yarnRef.current.y = clamp(yarnRef.current.y, bounds.minY, yarnRef.current.floorY)
@@ -584,11 +674,157 @@ export function usePetPhysics({
 
   // Pointer, shake & wheel listeners
   useEffect(() => {
+    const handlePointerSample = (clientX: number, clientY: number) => {
+      const now = performance.now()
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const bounds = getSafeArenaBounds(vw, vh, overlayModeRef.current)
+
+      const prev = pointerRef.current
+      const dx = prev.moved ? clientX - prev.x : 0
+      const dy = prev.moved ? clientY - prev.y : 0
+      pointerRef.current = { x: clientX, y: clientY, moved: true }
+
+      targetRef.current = {
+        x: clamp(clientX, bounds.minX, bounds.maxX),
+        y: clamp(clientY + 6, bounds.minY, bounds.maxY),
+      }
+
+      const dist = Math.hypot(dx, dy)
+      // In click-through desktop overlay mode, moving the cursor softly wakes the pet so it never gets stuck asleep!
+      if (stateRef.current === 'rest') {
+        if (overlayModeRef.current && dist > 18) {
+          lastActivityAtRef.current = now
+          previewLockedUntilRef.current = 0
+          applyState('move', now)
+        }
+        return
+      }
+      if (dist > 1.5) lastActivityAtRef.current = now
+
+      // Direct cursor petting: stroking directly over the pet triggers continuous purring in place!
+      const distToPet = Math.hypot(clientX - posRef.current.x, clientY - (posRef.current.y - 6))
+      if (
+        distToPet < 48 &&
+        dist > 1.2 &&
+        !treatRef.current &&
+        stateRef.current !== 'shake_hard' &&
+        stateRef.current !== 'scroll'
+      ) {
+        const rub = petRubRef.current
+        if (now - rub.lastAt > 520) {
+          rub.strokeDist = 0
+          rub.lastSign = 0
+          rub.rev = 0
+        }
+        rub.strokeDist += dist
+        rub.lastAt = now
+        if (Math.abs(dx) > 2.5) {
+          const sign = Math.sign(dx)
+          if (rub.lastSign !== 0 && sign !== rub.lastSign) rub.rev += 1
+          rub.lastSign = sign
+        }
+        const alreadyPurring = stateRef.current === 'shake_gently'
+        if (alreadyPurring || (rub.rev >= 1 && rub.strokeDist >= 24) || rub.strokeDist >= 62) {
+          deltaBufferRef.current = []
+          velRef.current = { vx: 0, vy: 0 }
+          farChaseActiveRef.current = false
+          if (alreadyPurring) {
+            stateExpiresAtRef.current = now + 820
+            previewLockedUntilRef.current = now + 820
+          } else {
+            applyState('shake_gently', now, false, 820)
+            previewLockedUntilRef.current = now + 820
+          }
+          if (now - pettingPurrAtRef.current > 700) {
+            pettingPurrAtRef.current = now
+            petSound.playPurr()
+          }
+          if (now - pettingHeartAtRef.current > 950) {
+            pettingHeartAtRef.current = now
+            spawnHeart(posRef.current.x, posRef.current.y - 44)
+          }
+          return
+        }
+      }
+
+      // Rolling 350ms delta ring buffer: separate tight in-place shakes from broad aggressive chasing sweeps!
+      const buf = deltaBufferRef.current
+      buf.push({ dx, dy, t: now })
+      const cutoff = now - SHAKE_WINDOW_MS
+      while (buf.length > 0 && buf[0].t < cutoff) buf.shift()
+
+      let sumSpeed = 0
+      let netDx = 0
+      let netDy = 0
+      let revX = 0
+      let lastSignX = 0
+      for (let i = 0; i < buf.length; i++) {
+        const s = buf[i]
+        sumSpeed += Math.hypot(s.dx, s.dy)
+        netDx += s.dx
+        netDy += s.dy
+        if (Math.abs(s.dx) > 5) {
+          const sign = Math.sign(s.dx)
+          if (lastSignX !== 0 && sign !== lastSignX) revX++
+          lastSignX = sign
+        }
+      }
+      const netTravel = Math.hypot(netDx, netDy)
+
+      const isAggressiveSweep = dist > 24 || (buf.length >= 4 && sumSpeed > 260 && netTravel >= sumSpeed * 0.42)
+      if (isAggressiveSweep && !treatRef.current && stateRef.current !== 'shake_gently') {
+        chaseActiveUntilRef.current = now + 2200
+        if (now - lastChaseAlertAtRef.current > 1100) {
+          lastChaseAlertAtRef.current = now
+          chaseAlertUntilRef.current = now + 150
+          squashRef.current = { sx: 0.9, sy: 1.13 }
+          spawnDust(posRef.current.x, posRef.current.y + 42, 2, 0.95)
+        }
+      }
+
+      if (buf.length >= 5) {
+        if (revX >= 4 && sumSpeed >= 580 && netTravel < sumSpeed * 0.36) {
+          deltaBufferRef.current = []
+          previewLockedUntilRef.current = 0
+          if (applyState('shake_hard', now)) {
+            velRef.current = { vx: 0, vy: 0 }
+            farChaseActiveRef.current = false
+            screenWobbleRef.current = 1
+            petSound.playDizzy()
+          }
+          return
+        }
+        if (
+          revX >= 3 &&
+          sumSpeed >= 220 &&
+          netTravel < sumSpeed * 0.45 &&
+          now >= chaseActiveUntilRef.current &&
+          stateRef.current !== 'shake_hard'
+        ) {
+          if (now >= previewLockedUntilRef.current || stateRef.current === 'move') {
+            deltaBufferRef.current = []
+            if (applyState('shake_gently', now)) {
+              spawnHeart(posRef.current.x, posRef.current.y - 44)
+              petSound.playPurr()
+            }
+            return
+          }
+        }
+      }
+
+      if (dist > 2 && !treatRef.current) {
+        if (now >= previewLockedUntilRef.current && stateRef.current !== 'drag_yarn') {
+          applyState('move', now)
+        }
+      }
+    }
+
     const onPointerMove = (e: PointerEvent) => {
       const now = performance.now()
       const vw = window.innerWidth
       const vh = window.innerHeight
-      const bounds = getSafeArenaBounds(vw, vh)
+      const bounds = getSafeArenaBounds(vw, vh, overlayModeRef.current)
 
       if (dragTargetRef.current === 'yarn') {
         const y = yarnRef.current
@@ -612,70 +848,15 @@ export function usePetPhysics({
         return
       }
 
-      if (modalPausedRef.current) return
-
-      const prev = pointerRef.current
-      const dx = prev.moved ? e.clientX - prev.x : 0
-      const dy = prev.moved ? e.clientY - prev.y : 0
-      pointerRef.current = { x: e.clientX, y: e.clientY, moved: true }
-
-      targetRef.current = {
-        x: clamp(e.clientX, bounds.minX, bounds.maxX),
-        y: clamp(e.clientY + 6, bounds.minY, bounds.maxY),
-      }
-
-      const dist = Math.hypot(dx, dy)
-      if (dist > 1.5) lastActivityAtRef.current = now
-
-      // Rolling 350ms delta ring buffer shake detection
-      const buf = deltaBufferRef.current
-      buf.push({ dx, dy, t: now })
-      const cutoff = now - SHAKE_WINDOW_MS
-      while (buf.length > 0 && buf[0].t < cutoff) buf.shift()
-
-      if (buf.length >= 5) {
-        let revX = 0
-        let lastSignX = 0
-        let sumSpeed = 0
-        for (let i = 0; i < buf.length; i++) {
-          const s = buf[i]
-          sumSpeed += Math.hypot(s.dx, s.dy)
-          if (Math.abs(s.dx) > 5) {
-            const sign = Math.sign(s.dx)
-            if (lastSignX !== 0 && sign !== lastSignX) revX++
-            lastSignX = sign
-          }
-        }
-        if (revX >= 4 && sumSpeed >= 520) {
-          deltaBufferRef.current = []
-          previewLockedUntilRef.current = 0
-          if (applyState('shake_hard', now)) {
-            screenWobbleRef.current = 1
-            petSound.playDizzy()
-          }
-          return
-        }
-        if (revX >= 3 && sumSpeed >= 185 && stateRef.current !== 'shake_hard') {
-          if (now >= previewLockedUntilRef.current || stateRef.current === 'move' || stateRef.current === 'rest') {
-            deltaBufferRef.current = []
-            if (applyState('shake_gently', now)) {
-              spawnHeart(posRef.current.x, posRef.current.y - 44)
-              petSound.playPurr()
-            }
-            return
-          }
-        }
-      }
-
-      if (dist > 2 && !treatRef.current) {
-        if (stateRef.current === 'rest' && (now >= previewLockedUntilRef.current || dist > 18)) {
-          previewLockedUntilRef.current = 0
-          applyState('move', now)
-        } else if (now >= previewLockedUntilRef.current && stateRef.current !== 'drag_yarn') {
-          applyState('move', now)
-        }
-      }
+      if (modalPausedRef.current || overlayModeRef.current) return
+      handlePointerSample(e.clientX, e.clientY)
     }
+
+    const unsubCursor = overlayMode
+      ? window.pawsyDesktop?.onCursorPoint(({ x, y }) => {
+          handlePointerSample(x, y)
+        })
+      : undefined
 
     const onPointerUp = () => {
       if (dragTargetRef.current === 'yarn') {
@@ -694,7 +875,7 @@ export function usePetPhysics({
     }
 
     const onWheel = (e: WheelEvent) => {
-      if (modalPausedRef.current) return
+      if (modalPausedRef.current || stateRef.current === 'rest') return
       const now = performance.now()
       lastActivityAtRef.current = now
       lastScrollAtRef.current = now
@@ -711,7 +892,8 @@ export function usePetPhysics({
       if (Math.abs(effDy) > 0.5) velRef.current.vy += clamp(effDy * 0.025, -3.5, 3.5)
 
       const prevState = stateRef.current
-      if (prevState === 'rest') previewLockedUntilRef.current = 0
+      scrollDizzyUntilRef.current = 0
+      setScrollDizzy(false)
       const entered = applyState('scroll', now, false, 980)
       if (entered && prevState !== 'scroll' && now - lastRollWhooshAtRef.current > 650) {
         lastRollWhooshAtRef.current = now
@@ -728,8 +910,9 @@ export function usePetPhysics({
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerUp)
       window.removeEventListener('wheel', onWheel)
+      unsubCursor?.()
     }
-  }, [applyState, spawnHeart])
+  }, [applyState, overlayMode, spawnDust, spawnHeart])
 
   // Main 60 FPS RAF physics + stepped 2D frame-by-frame pose cycling
   useEffect(() => {
@@ -747,26 +930,38 @@ export function usePetPhysics({
       // FSM timed exits & idle -> Rest
       if (stateExpiresAtRef.current !== null && now >= stateExpiresAtRef.current) {
         if (curState === 'scroll') {
-          const snap = Math.round(rollAngleRef.current / 360) * 360
-          const stillRolling =
-            Math.abs(rollVelRef.current) > 1.2 || Math.abs(snap - rollAngleRef.current) > 6
-          if (stillRolling && now - lastScrollAtRef.current < 1850) {
-            stateExpiresAtRef.current = now + 80
+          if (scrollDizzyUntilRef.current > 0) {
+            // Subtle upright post-scroll dizzy finished -> recover smoothly to Move / Rest
+            if (now >= scrollDizzyUntilRef.current) {
+              scrollDizzyUntilRef.current = 0
+              setScrollDizzy(false)
+              squashRef.current = { sx: 1.08, sy: 0.92 }
+              const idle = now - lastActivityAtRef.current >= IDLE_REST_TIMEOUT_MS
+              applyState(dragTargetRef.current === 'yarn' ? 'drag_yarn' : idle ? 'rest' : 'move', now, true, null)
+            }
           } else {
-            // Dizzy finale after the OIIA loaf spin before recovering into Move!
-            rollAngleRef.current = 0
-            rollVelRef.current = 0
-            squashRef.current = { sx: 1.14, sy: 0.87 }
-            hopOffsetRef.current = -10
-            spawnDust(posRef.current.x, posRef.current.y + 42, 3, 0.85)
-            if (dragTargetRef.current === 'yarn') {
-              applyState('drag_yarn', now, true, null)
+            const snap = Math.round(rollAngleRef.current / 360) * 360
+            const stillRolling =
+              Math.abs(rollVelRef.current) > 1.2 || Math.abs(snap - rollAngleRef.current) > 6
+            if (stillRolling && now - lastScrollAtRef.current < 1850) {
+              stateExpiresAtRef.current = now + 80
             } else {
-              lastActivityAtRef.current = now
-              previewLockedUntilRef.current = now + 1150
-              screenWobbleRef.current = 0.55
-              applyState('shake_hard', now, true, 1150)
-              petSound.playDizzy()
+              // Subtle upright dizzy spell right inside the loaf (NO upside-down flip, stays parked in place!)
+              rollAngleRef.current = 0
+              rollVelRef.current = 0
+              velRef.current = { vx: 0, vy: 0 }
+              farChaseActiveRef.current = false
+              squashRef.current = { sx: 1.07, sy: 0.93 }
+              if (dragTargetRef.current === 'yarn') {
+                applyState('drag_yarn', now, true, null)
+              } else {
+                lastActivityAtRef.current = now
+                scrollDizzyUntilRef.current = now + 1150
+                stateExpiresAtRef.current = now + 1150
+                previewLockedUntilRef.current = now + 1150
+                setScrollDizzy(true)
+                petSound.playDizzy()
+              }
             }
           }
         } else {
@@ -807,11 +1002,13 @@ export function usePetPhysics({
 
       let chaseGoalX = targetRef.current.x
       let chaseGoalY = targetRef.current.y
+      let distToDotNow = 0
       if (pointerRef.current.moved && !activeTreat && dragTargetRef.current !== 'yarn') {
         // Keep a playful detached gap so the pet CHASES the cursor/laser dot instead of covering it!
         const dxToDot = targetRef.current.x - pos.x
         const dyToDot = targetRef.current.y - pos.y
         const distToDot = Math.hypot(dxToDot, dyToDot)
+        distToDotNow = distToDot
         if (distToDot > CHASE_STOP_DIST) {
           const pull = distToDot - CHASE_STOP_DIST
           chaseGoalX = pos.x + (dxToDot / distToDot) * pull
@@ -820,23 +1017,64 @@ export function usePetPhysics({
           chaseGoalX = pos.x
           chaseGoalY = pos.y
         }
+
+        // Far-cursor reaction delay + bounding chase animation (matches reference video!)
+        if (curState === 'move') {
+          if (distToDot < 110) {
+            farChaseReadyRef.current = true
+            if (farChaseActiveRef.current) {
+              // Playful arrival landing squash + dust puff after a long-distance chase!
+              farChaseActiveRef.current = false
+              farChaseBounceDustRef.current = false
+              squashRef.current = { sx: 1.2, sy: 0.82 }
+              hopOffsetRef.current = 2.5
+              spawnDust(pos.x, pos.y + 42, 4, 1.15)
+            }
+          } else if (distToDot > 190 && farChaseReadyRef.current && !farChaseActiveRef.current) {
+            farChaseReadyRef.current = false
+            farChaseDelayUntilRef.current = now + 360
+            farChaseActiveRef.current = true
+            farChasePhaseRef.current = 0
+            farChaseBounceDustRef.current = false
+            chaseActiveUntilRef.current = now + 2600
+            spawnDust(pos.x, pos.y + 42, 2, 0.75)
+          }
+        }
       }
 
       const goalX = activeTreat ? activeTreat.x : dragTargetRef.current === 'yarn' ? yarnGoalX : chaseGoalX
       const goalY = activeTreat ? activeTreat.y - 12 : dragTargetRef.current === 'yarn' ? yarnGoalY : chaseGoalY
 
-      if (pointerRef.current.moved || dragTargetRef.current === 'yarn' || activeTreat) {
+      const isDizzy = curState === 'shake_hard' || (curState === 'scroll' && scrollDizzyUntilRef.current > 0)
+      const isAnchored = curState === 'rest' || isDizzy || curState === 'shake_gently'
+      const isFarDelayBeat =
+        curState === 'move' && !activeTreat && dragTargetRef.current !== 'yarn' && now < farChaseDelayUntilRef.current
+      const isFarLeaping =
+        curState === 'move' && !activeTreat && dragTargetRef.current !== 'yarn' && farChaseActiveRef.current && !isFarDelayBeat
+
+      if (isAnchored) {
+        // Stay completely anchored on the current position while sleeping, dizzy, or being petted/purring!
+        vel.vx = 0
+        vel.vy = 0
+      } else if (pointerRef.current.moved || dragTargetRef.current === 'yarn' || activeTreat) {
+        const isChasing = now < chaseActiveUntilRef.current && curState === 'move' && !activeTreat
+        const isAlertBeat = now < chaseAlertUntilRef.current && curState === 'move' && !activeTreat
         const stiffnessScale = activeTreat
           ? 1.42
-          : curState === 'rest'
-            ? 0.02
-            : curState === 'drag_yarn'
-              ? 1.85
-              : curState === 'shake_hard'
-                ? 0.45
-                : 1.0
+          : curState === 'drag_yarn'
+            ? 1.85
+            : isFarDelayBeat
+              ? 0
+              : isFarLeaping
+                ? 0.84
+                : isAlertBeat
+                  ? 0.22
+                  : isChasing
+                    ? 1.1
+                    : 1.0
+        const dampingBase = isFarLeaping ? 0.845 : isChasing ? 0.83 : SPRING_DAMPING
         const k = SPRING_STIFFNESS * stiffnessScale
-        const d = Math.pow(SPRING_DAMPING, dtScale)
+        const d = Math.pow(dampingBase, dtScale)
         vel.vx = (vel.vx + (goalX - pos.x) * k * dtScale) * d
         vel.vy = (vel.vy + (goalY - pos.y) * k * dtScale) * d
         pos.x += vel.vx * dtScale
@@ -866,6 +1104,16 @@ export function usePetPhysics({
           setFacingLeft(wantRight)
           squashRef.current = { sx: 0.86, sy: 1.12 }
         }
+      } else if (isFarDelayBeat) {
+        // Immediately lock facing toward the far cursor during the wind-up beat
+        const dxToTarget = targetRef.current.x - pos.x
+        if (Math.abs(dxToTarget) > 12) {
+          const wantRight = dxToTarget > 0
+          if (wantRight !== facingRef.current) {
+            facingRef.current = wantRight
+            setFacingLeft(wantRight)
+          }
+        }
       } else if (curState === 'move' && Math.abs(vel.vx) > 1.35) {
         const wantRight = vel.vx > 0
         if (wantRight !== facingRef.current) {
@@ -881,7 +1129,11 @@ export function usePetPhysics({
         const dotDy = pointerRef.current.y - pos.y
         const movingUp = vel.vy < -1.55 || (speed > 2.2 && dotDy < -44)
         let nextPose: MovePose = 'idle'
-        if (now < turnUntilRef.current) {
+        if (isFarDelayBeat) {
+          nextPose = 'idle'
+        } else if (isFarLeaping) {
+          nextPose = 'leap'
+        } else if (now < turnUntilRef.current) {
           nextPose = 'turn'
         } else if (movingUp && Math.abs(vel.vy) > Math.abs(vel.vx) * 0.92 && speed > 1.2) {
           nextPose = 'back'
@@ -907,10 +1159,12 @@ export function usePetPhysics({
 
         const frameIntervalMs =
           nextPose === 'trot' || nextPose === 'back' || nextPose === 'backDiag'
-            ? 92
+            ? now < chaseActiveUntilRef.current
+              ? 78
+              : 92
             : nextPose === 'walk'
-              ? 128
-              : 260
+              ? 122
+              : 250
         frameTimerRef.current += dt
         if (frameTimerRef.current >= frameIntervalMs) {
           frameTimerRef.current = 0
@@ -947,14 +1201,43 @@ export function usePetPhysics({
           targetSy = 1 - lp * 0.1
         }
       } else if (curState === 'scroll') {
-        const spinSpeed = Math.abs(rollVelRef.current)
-        const theta = (rollAngleRef.current * Math.PI) / 180
-        // Keep the cat loaf crouched low on the floor with a tiny cheeky turntable hop!
-        hopY = -Math.abs(Math.sin(theta * 2)) * clamp(spinSpeed * 0.14, 1, 5.5)
-        tiltRef.current = Math.sin(theta) * clamp(spinSpeed * 0.08, 0, 3.2)
-        const pulse = Math.sin(theta * 2) * clamp(spinSpeed * 0.0009, 0, 0.035)
-        targetSx = 1 + pulse
-        targetSy = 1 - pulse
+        if (scrollDizzyUntilRef.current > 0) {
+          // Gentle upright dizzy wobble (no upside-down tumble!)
+          const remain = Math.max(0, scrollDizzyUntilRef.current - now)
+          const dizzyNorm = 1 - remain / 1150
+          hopY = -Math.abs(Math.sin(now * 0.008)) * 2.2 * (1 - dizzyNorm * 0.5)
+          tiltRef.current = Math.sin(now * 0.017) * 5.2 * (1 - dizzyNorm * 0.55)
+          targetSx = 1 + Math.sin(now * 0.014) * 0.025
+          targetSy = 1 - Math.sin(now * 0.014) * 0.025
+        } else {
+          const spinSpeed = Math.abs(rollVelRef.current)
+          const theta = (rollAngleRef.current * Math.PI) / 180
+          // Keep the cat loaf crouched low on the floor with a tiny cheeky turntable hop!
+          hopY = -Math.abs(Math.sin(theta * 2)) * clamp(spinSpeed * 0.14, 1, 5.5)
+          tiltRef.current = Math.sin(theta) * clamp(spinSpeed * 0.08, 0, 3.2)
+          const pulse = Math.sin(theta * 2) * clamp(spinSpeed * 0.0009, 0, 0.035)
+          targetSx = 1 + pulse
+          targetSy = 1 - pulse
+        }
+      } else if (isFarDelayBeat) {
+        // Crouched wind-up beat as the pet spots the far-away cursor before launching!
+        hopY = 2.5
+        targetSx = 1.13
+        targetSy = 0.86
+      } else if (isFarLeaping) {
+        // Dynamic airborne bounding chase arcs toward the distant cursor!
+        farChasePhaseRef.current += dt * 0.011
+        const s = Math.abs(Math.sin(farChasePhaseRef.current))
+        hopY = -s * clamp(distToDotNow * 0.11, 16, 34)
+        const stretch = Math.cos(farChasePhaseRef.current) * 0.08
+        targetSx = 1 + Math.abs(stretch) * 1.1
+        targetSy = 1 - Math.abs(stretch) * 0.72
+        if (s < 0.16 && !farChaseBounceDustRef.current) {
+          farChaseBounceDustRef.current = true
+          spawnDust(pos.x, pos.y + 42, 2, 0.9)
+        } else if (s > 0.35) {
+          farChaseBounceDustRef.current = false
+        }
       } else if (curState === 'move' && movePoseRef.current === 'leap') {
         hopY = -12
         const stretch = clamp(speed * 0.008, 0.04, 0.1)
@@ -1003,9 +1286,10 @@ export function usePetPhysics({
         targetSy -= popWave * 0.8
       }
 
-      hopOffsetRef.current += (hopY - hopOffsetRef.current) * 0.42
-      squashRef.current.sx += (targetSx - squashRef.current.sx) * 0.28
-      squashRef.current.sy += (targetSy - squashRef.current.sy) * 0.28
+      // Frame-rate-independent exponential smoothing (silky on 60Hz, 120Hz, 144Hz!)
+      hopOffsetRef.current += (hopY - hopOffsetRef.current) * (1 - Math.pow(0.58, dtScale))
+      squashRef.current.sx += (targetSx - squashRef.current.sx) * (1 - Math.pow(0.72, dtScale))
+      squashRef.current.sy += (targetSy - squashRef.current.sy) * (1 - Math.pow(0.72, dtScale))
 
       // GPU transforms (zero top/left layout thrashing)
       if (petWrapperRef.current) {
@@ -1182,7 +1466,7 @@ export function usePetPhysics({
       // Spine bounce + subtle breathing + gallop arch
       const breathWave = Math.sin(now * (curState === 'rest' ? 0.0024 : 0.004))
       const targetSpineY = curState === 'rest' ? breathWave * 1.1 : gaitBob
-      spineBobRef.current += (targetSpineY - spineBobRef.current) * 0.3
+      spineBobRef.current += (targetSpineY - spineBobRef.current) * (1 - Math.pow(0.7, dtScale))
       if (rig.spine) {
         const sp = rig.spine
         const breathPitch = curState === 'shake_gently' ? Math.sin(now * 0.022) * 4 : breathWave * 1.2
@@ -1380,6 +1664,8 @@ export function usePetPhysics({
     frameIndex,
     facingLeft,
     animKey,
+    scrollDizzy,
+    sleepTapCount,
     draggingTarget,
     treat,
     hearts,
@@ -1396,6 +1682,7 @@ export function usePetPhysics({
     dustRefs,
     pawRefs,
     triggerCanvasClick,
+    tapSleepingPet,
     previewState,
     triggerPetSwitchGreeting,
     tossTreat,

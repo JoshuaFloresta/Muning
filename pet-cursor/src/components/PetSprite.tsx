@@ -17,6 +17,8 @@ interface PetSpriteProps {
   rigRef?: MutableRefObject<PetRigRefs>
   proceduralRig?: boolean
   hideGroundShadow?: boolean
+  /** Shows gentle upright spiral eyes & stars after finishing a scroll loaf spin */
+  scrollDizzy?: boolean
   /** Optional accent color for tap ripples (tracks cursor/laser theme) */
   accentColor?: string
   className?: string
@@ -41,6 +43,7 @@ export function PetSprite({
   rigRef,
   proceduralRig = false,
   hideGroundShadow = false,
+  scrollDizzy = false,
   accentColor = '#F4C430',
   className = '',
 }: PetSpriteProps) {
@@ -121,8 +124,17 @@ export function PetSprite({
       case 'cat':
         return (
           <g>
-            <path d={`M ${cx - 14} ${cy - 6} L ${cx - 15} ${cy - 23} L ${cx - 3} ${cy - 13} Z`} fill={p.earOuter} />
-            {!isBlackCat && <path d={`M ${cx - 12} ${cy - 9} L ${cx - 12.5} ${cy - 18.5} L ${cx - 5.5} ${cy - 12} Z`} fill={p.earInner} />}
+            {/* Plush rounded cat ear contour */}
+            <path
+              d={`M ${cx - 15} ${cy - 5} C ${cx - 17} ${cy - 14} ${cx - 16} ${cy - 22.5} ${cx - 13.5} ${cy - 23} C ${cx - 11} ${cy - 23.5} ${cx - 6} ${cy - 17} ${cx - 2.5} ${cy - 12.5} Z`}
+              fill={p.earOuter}
+            />
+            {!isBlackCat && (
+              <path
+                d={`M ${cx - 12.8} ${cy - 8.5} C ${cx - 13.6} ${cy - 13.5} ${cx - 13.2} ${cy - 18.2} ${cx - 11.8} ${cy - 18.5} C ${cx - 10.4} ${cy - 18.7} ${cx - 7.5} ${cy - 14.5} ${cx - 5.2} ${cy - 11.5} Z`}
+                fill={p.earInner}
+              />
+            )}
           </g>
         )
       case 'rabbit':
@@ -154,8 +166,17 @@ export function PetSprite({
       case 'cat':
         return (
           <g>
-            <path d={`M ${cx + 3} ${cy - 13} L ${cx + 15} ${cy - 23} L ${cx + 14} ${cy - 6} Z`} fill={p.earOuter} />
-            {!isBlackCat && <path d={`M ${cx + 5.5} ${cy - 12} L ${cx + 12.5} ${cy - 18.5} L ${cx + 12} ${cy - 9} Z`} fill={p.earInner} />}
+            {/* Plush rounded cat ear contour */}
+            <path
+              d={`M ${cx + 2.5} ${cy - 12.5} C ${cx + 6} ${cy - 17} ${cx + 11} ${cy - 23.5} ${cx + 13.5} ${cy - 23} C ${cx + 16} ${cy - 22.5} ${cx + 17} ${cy - 14} ${cx + 15} ${cy - 5} Z`}
+              fill={p.earOuter}
+            />
+            {!isBlackCat && (
+              <path
+                d={`M ${cx + 5.2} ${cy - 11.5} C ${cx + 7.5} ${cy - 14.5} ${cx + 10.4} ${cy - 18.7} ${cx + 11.8} ${cy - 18.5} C ${cx + 13.2} ${cy - 18.2} ${cx + 13.6} ${cy - 13.5} ${cx + 12.8} ${cy - 8.5} Z`}
+                fill={p.earInner}
+              />
+            )}
           </g>
         )
       case 'rabbit':
@@ -210,10 +231,10 @@ export function PetSprite({
     }
     return (
       <g ref={bindRig('tail')} data-pivot={`${pivotX} ${pivotY}`}>
-        <path d={basePath} fill="none" stroke={p.bodyDark} strokeWidth="7.8" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={basePath} fill="none" stroke={p.bodyDark} strokeWidth="8.8" strokeLinecap="round" strokeLinejoin="round" />
         <g ref={bindRig('tailTip')} data-pivot={`${midX} ${midY}`}>
-          <path d={tipPath} fill="none" stroke={p.bodyDark} strokeWidth="6.4" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx={tipX} cy={tipY} r="2.7" fill={isOrangeCat ? p.belly : p.bodyDark} />
+          <path d={tipPath} fill="none" stroke={p.bodyDark} strokeWidth="6.1" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx={tipX} cy={tipY} r="3.1" fill={isOrangeCat ? p.belly : p.bodyDark} />
         </g>
       </g>
     )
@@ -350,7 +371,20 @@ export function PetSprite({
           </>
         )}
         {!isBlackCat && (
-          <ellipse cx={cx} cy={cy + 3.4} rx={isDogLike || isPug || isDachshund ? 3.1 : 2.2} ry={isDogLike || isPug || isDachshund ? 2.1 : 1.6} fill={p.nose} />
+          <g>
+            <ellipse cx={cx} cy={cy + 3.4} rx={isDogLike || isPug || isDachshund ? 3.2 : 2.3} ry={isDogLike || isPug || isDachshund ? 2.15 : 1.65} fill={p.nose} />
+            <circle cx={cx - 0.8} cy={cy + 2.7} r="0.65" fill="#FFFFFF" opacity={0.55} />
+          </g>
+        )}
+
+        {/* Delicate minimalist whiskers on cats */}
+        {pet.species === 'cat' && (
+          <g stroke={isBlackCat ? '#383838' : '#FFFFFF'} strokeWidth="1.05" strokeLinecap="round" opacity={isBlackCat ? 0.55 : 0.65}>
+            <line x1={cx - 14.5} y1={cy + 1.8} x2={cx - 21.5} y2={cy + 0.6} />
+            <line x1={cx - 14.2} y1={cy + 4.2} x2={cx - 21} y2={cy + 5.1} />
+            <line x1={cx + 14.5} y1={cy + 1.8} x2={cx + 21.5} y2={cy + 0.6} />
+            <line x1={cx + 14.2} y1={cy + 4.2} x2={cx + 21} y2={cy + 5.1} />
+          </g>
         )}
 
         {expression === 'open' ? (
@@ -383,8 +417,9 @@ export function PetSprite({
         <g ref={bindRig('rightEar')} data-pivot={`${cx + 10} ${cy - 8}`}>
           {renderRightEar(cx, cy)}
         </g>
-        {/* Baby-schema slightly plumper rounded kawaii head */}
+        {/* Baby-schema slightly plumper rounded kawaii head + subtle plush crown sheen */}
         <ellipse cx={cx} cy={cy} rx="20.6" ry="17.8" fill={p.body} />
+        <ellipse cx={cx - 3.5} cy={cy - 10.5} rx="9.5" ry="4" fill={isBlackCat ? '#343434' : '#FFFFFF'} opacity={isBlackCat ? 0.36 : 0.16} />
         {renderFace(cx, cy, expression, trackPupils, eyeSpread)}
       </g>
     </g>
@@ -747,6 +782,7 @@ export function PetSprite({
             {/* Round head tucked LOW & snug directly into the loaf shoulders (no tall neck!) */}
             <g ref={bindRig('scrollHead')} transform="translate(66 0)">
               <ellipse cx="0" cy="77" rx="20.5" ry="17.2" fill={p.body} />
+              <ellipse cx="-3" cy="66.5" rx="9" ry="3.5" fill={isBlackCat ? '#343434' : '#FFFFFF'} opacity={isBlackCat ? 0.34 : 0.16} />
             </g>
 
             {/* Back loaf coat markings + curled tail across the rump (back half of turntable spin) */}
@@ -811,9 +847,32 @@ export function PetSprite({
                   <circle cx="10.6" cy="80.8" r={isHamster ? 3.8 : 2.9} />
                 </g>
               )}
+              {pet.species === 'cat' && (
+                <g stroke={isBlackCat ? '#383838' : '#FFFFFF'} strokeWidth="1.0" strokeLinecap="round" opacity={isBlackCat ? 0.52 : 0.62}>
+                  <line x1="-14.2" y1="79" x2="-20.5" y2="77.8" />
+                  <line x1="-13.8" y1="81.4" x2="-20" y2="82.2" />
+                  <line x1="14.2" y1="79" x2="20.5" y2="77.8" />
+                  <line x1="13.8" y1="81.4" x2="20" y2="82.2" />
+                </g>
+              )}
 
-              {/* Iconic wide blank-staring OIIA loaf eyes */}
-              {isBlackCat ? (
+              {/* Iconic wide blank-staring OIIA loaf eyes — or gentle spiral dizzy eyes after spin! */}
+              {scrollDizzy ? (
+                <g stroke={isBlackCat ? p.eye : '#222222'} strokeWidth="1.7" strokeLinecap="round" fill="none">
+                  <g transform="translate(-7.6 76.5)">
+                    <g>
+                      {!paused && <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="1.0s" repeatCount="indefinite" />}
+                      <path d="M 0 0 m -0.4 0 a 1.15 1.15 0 1 0 2.3 0 a 2.5 2.5 0 1 0 -5 0 a 3.9 3.9 0 1 0 7.8 0" />
+                    </g>
+                  </g>
+                  <g transform="translate(7.6 76.5)">
+                    <g>
+                      {!paused && <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="1.0s" repeatCount="indefinite" />}
+                      <path d="M 0 0 m -0.4 0 a 1.15 1.15 0 1 0 2.3 0 a 2.5 2.5 0 1 0 -5 0 a 3.9 3.9 0 1 0 7.8 0" />
+                    </g>
+                  </g>
+                </g>
+              ) : isBlackCat ? (
                 <>
                   <ellipse cx="-7.6" cy="76.5" rx="5.5" ry="5.9" fill={p.eye} />
                   <ellipse cx="7.6" cy="76.5" rx="5.5" ry="5.9" fill={p.eye} />
@@ -948,12 +1007,21 @@ export function PetSprite({
         </g>
 
         {/* Subtle yellow horizontal OIIA orbital speed swoosh FX around the crouched loaf */}
-        {state === 'scroll' && (
+        {state === 'scroll' && !scrollDizzy && (
           <g ref={bindRig('scrollSwoosh')} fill="none" strokeLinecap="round" opacity={paused ? 0 : 0.78}>
             <path d="M 22 94 C 20 104 42 108 66 108 C 90 108 112 104 110 94" stroke="#F4C430" strokeWidth="2.8" />
             <path d="M 30 82 C 42 76 90 76 102 82" stroke="#111111" strokeWidth="1.5" opacity="0.2" strokeDasharray="10 8" />
             <path d="M 16 100 L 26 100" stroke="#F4C430" strokeWidth="2" opacity="0.72" />
             <path d="M 106 98 L 117 98" stroke="#F4C430" strokeWidth="2" opacity="0.72" />
+          </g>
+        )}
+
+        {/* Gentle upright stars orbiting above the loaf after scrolling finishes */}
+        {state === 'scroll' && scrollDizzy && (
+          <g>
+            {renderFourPointStar(46, 48, 6.2, '#F4C430', 'anim-star-1')}
+            {renderFourPointStar(66, 38, 5.4, '#F5C842', 'anim-star-2')}
+            {renderFourPointStar(86, 49, 5.2, '#F4C430', 'anim-star-3')}
           </g>
         )}
 

@@ -145,3 +145,19 @@ export interface PetRigRefs {
   scrollBackBand: SVGGElement | null
   scrollSwoosh: SVGGElement | null
 }
+
+export interface PawsyDesktopAPI {
+  isElectron: boolean
+  setOverlayMode: (enabled: boolean) => Promise<boolean>
+  getOverlayMode: () => Promise<boolean>
+  syncPet: (petId: PetId) => void
+  onOverlayChanged: (cb: (enabled: boolean) => void) => () => void
+  onCursorPoint: (cb: (pt: { x: number; y: number }) => void) => () => void
+  onPetChanged: (cb: (petId: PetId) => void) => () => void
+}
+
+declare global {
+  interface Window {
+    pawsyDesktop?: PawsyDesktopAPI
+  }
+}

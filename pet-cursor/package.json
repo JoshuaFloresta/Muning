@@ -1,13 +1,18 @@
 {
-  "name": "pet-cursor",
+  "name": "pawsy-desk-pet",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Pawsy — Minimalist 2D Desk Pet Companion",
+  "author": "Pawsy",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "desktop:preview": "npm run build && ..\\node_modules\\.bin\\electron.cmd .",
+    "desktop:build": "npm run build && ..\\node_modules\\.bin\\electron-builder.cmd --config.electronDist=../node_modules/electron/dist"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -26,5 +31,54 @@
     "oxlint": "^1.98.0",
     "typescript": "~7.1.2",
     "vite": "^8.4.5"
+  },
+  "build": {
+    "appId": "com.pawsy.deskpet",
+    "productName": "Pawsy",
+    "copyright": "Copyright © 2026 Pawsy",
+    "electronVersion": "45.8.2",
+    "npmRebuild": false,
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "electron"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "!electron/*.html",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "electron/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pawsy",
+      "uninstallDisplayName": "Pawsy — Desk Pet"
+    },
+    "mac": {
+      "target": ["dmg"],
+      "icon": "electron/icon.png",
+      "category": "public.app-category.entertainment"
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "icon": "electron/icon.png",
+      "category": "Utility"
+    }
   }
 }
